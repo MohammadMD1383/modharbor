@@ -220,29 +220,44 @@ func diagnose(ctx context.Context, a *app.App, inst *instance.Info, rows []Scann
 	// Count the ids of libraries nested inside other mods' jars: Sodium and
 	// Mod Menu bundle several Fabric API modules, and those count as present.
 	installed := presentIDs(inst, rows)
+	versions := presentVersions(inst, rows)
 	for _, r := range rows {
 		dir := filepath.Join(inst.ModsDirOrDefault(), r.FileName)
 		meta, err := modmeta.Read(dir)
 		if err != nil || meta == nil || len(meta.DependsOn) == 0 {
 			continue
 		}
-		var missing []string
+		var missing, wrong, wrongIDs []string
 		for dep, spec := range meta.DependsOn {
-			if installed[strings.ToLower(dep)] {
-				continue
+			ok, have := depSatisfied(dep, spec, installed, versions)
+			switch {
+			case ok:
+			case !installed[strings.ToLower(dep)]:
+				missing = append(missing, dep+rangeSuffix(spec))
+			default:
+				wrong = append(wrong, fmt.Sprintf("%s%s (installed: %s)", dep, rangeSuffix(spec), have))
+				wrongIDs = append(wrongIDs, dep)
 			}
-			missing = append(missing, dep+rangeSuffix(spec))
 		}
-		if len(missing) == 0 {
-			continue
+		if len(missing) > 0 {
+			sort.Strings(missing)
+			out = append(out, finding{
+				severity: sevError,
+				title:    fmt.Sprintf("%s is missing %s", r.Title, plural(len(missing), "dependency", "dependencies")),
+				detail:   strings.Join(missing, ", "),
+				fix:      "install with `modharbor add <mod>`",
+			})
 		}
-		sort.Strings(missing)
-		out = append(out, finding{
-			severity: sevError,
-			title:    fmt.Sprintf("%s is missing %s", r.Title, plural(len(missing), "dependency", "dependencies")),
-			detail:   strings.Join(missing, ", "),
-			fix:      "install with `modharbor add <mod>`",
-		})
+		if len(wrong) > 0 {
+			sort.Strings(wrong)
+			sort.Strings(wrongIDs)
+			out = append(out, finding{
+				severity: sevError,
+				title:    fmt.Sprintf("%s needs a different version of %s", r.Title, strings.Join(wrongIDs, ", ")),
+				detail:   strings.Join(wrong, ", "),
+				fix:      "run `modharbor update`, or install the version it asks for",
+			})
+		}
 	}
 
 	// ── version compatibility ───────────────────────────────────────────

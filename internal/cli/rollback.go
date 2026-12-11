@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/MohammadMD1383/modharbor/internal/instance"
+	"github.com/MohammadMD1383/modharbor/internal/modmeta"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
 	"github.com/spf13/cobra"
 )
@@ -73,10 +74,10 @@ Every change modharbor makes to a mods directory first moves what it replaces
 into a timestamped snapshot under mods/.modharbor-backup/, so an update that
 breaks the game is always recoverable.
 
-Restoring is itself undoable: the current mods/ contents are moved into a fresh
-snapshot before anything is put back. Where a name exists on both sides, the
-snapshot wins — that is the older jar you asked for — and the newer one is kept
-in the new snapshot rather than deleted.
+Restoring is itself undoable: the jars the restore displaces (same file name,
+or the same mod id, such as the newer Lithium an update installed) are moved
+into a fresh snapshot before anything is put back. Every other mod stays where
+it is.
 `),
 		Example: strings.TrimSpace(`
   # See what can be restored
@@ -314,6 +315,16 @@ func pickSnapshot(snaps []snapshot, to string) (snapshot, error) {
 }
 
 // planRollback compares the snapshot against the current mods directory.
+//
+// Only the jars the restore actually displaces are archived: a jar with the
+// same file name as one being restored, and a jar declaring the same mod id as
+// one being restored (an update replaces lithium-0.22.jar with
+// lithium-0.24.jar, and restoring 0.22 must take 0.24 out or the loader sees
+// two Lithiums). Everything else in mods/ is left exactly where it is.
+//
+// The previous contract swept every jar into the archive. Because update and
+// migrate snapshots hold only the jars they replaced, rolling back a one-mod
+// update left the instance with that one mod and nothing else.
 func planRollback(modsDir string, s snapshot) rollbackPlan {
 	present := map[string]bool{}
 	if files, err := instance.ModFiles(modsDir); err == nil {
@@ -323,24 +334,53 @@ func planRollback(modsDir string, s snapshot) rollbackPlan {
 	}
 
 	plan := rollbackPlan{}
+	restoredIDs := map[string]bool{}
 	for _, name := range s.Files {
 		plan.Restore = append(plan.Restore, name)
 		if present[name] {
 			plan.Overwrite = append(plan.Overwrite, name)
 		}
+		if id := jarModID(filepath.Join(s.Path, name)); id != "" {
+			restoredIDs[id] = true
+		}
 	}
-	for name := range present {
+
+	archive := map[string]bool{}
+	for _, name := range plan.Overwrite {
+		archive[name] = true
+	}
+	if len(restoredIDs) > 0 {
+		for name := range present {
+			if archive[name] {
+				continue
+			}
+			if id := jarModID(filepath.Join(modsDir, name)); id != "" && restoredIDs[id] {
+				archive[name] = true
+			}
+		}
+	}
+	for name := range archive {
 		plan.Archive = append(plan.Archive, name)
 	}
 	sort.Strings(plan.Archive)
 	return plan
 }
 
+// jarModID reads a jar's declared mod id, lower-cased, or "" when the jar has
+// no readable metadata.
+func jarModID(path string) string {
+	m, err := modmeta.Read(path)
+	if err != nil || m == nil {
+		return ""
+	}
+	return strings.ToLower(strings.TrimSpace(m.ModID))
+}
+
 // applyRollback performs the restore.
 //
-// Order matters: everything currently in mods/ is swept into a fresh snapshot
-// first, so an interruption halfway through still leaves every jar somewhere
-// findable. Only then is the chosen snapshot moved back.
+// Order matters: the jars the restore displaces are swept into a fresh
+// snapshot first, so an interruption halfway through still leaves every jar
+// somewhere findable. Only then is the chosen snapshot moved back.
 func applyRollback(modsDir string, s snapshot, plan rollbackPlan) (int, error) {
 	if err := os.MkdirAll(modsDir, 0o755); err != nil {
 		return 0, fmt.Errorf("%s: %w", modsDir, err)
@@ -596,7 +636,7 @@ func renderRollback(inst *instance.Info, modsDir, backupRoot string, s snapshot,
 
 	ui.Success("restored %d file(s) from %s", len(plan.Restore), s.Name)
 	if archived > 0 {
-		ui.Note("the jars that were in mods/ are in %s", ui.Path(filepath.Join(backupRoot, "…")))
+		ui.Note("the jars it displaced are in %s", ui.Path(filepath.Join(backupRoot, "…")))
 	}
 	if removed > 0 {
 		ui.Note("%d jar(s) in %s came from `remove --keep-files` and were not touched",

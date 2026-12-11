@@ -419,11 +419,10 @@ func TestPlanRollbackSeparatesRestoreOverwriteAndArchive(t *testing.T) {
 	if got := plan.Overwrite; len(got) != 1 || got[0] != "sodium.jar" {
 		t.Errorf("Overwrite = %v, want [sodium.jar]", got)
 	}
-	// Everything currently installed is archived first, not just the clashes,
-	// so an interrupted rollback still leaves the old jars findable.
-	want := []string{"fabric-api.jar", "sodium.jar"}
-	if got := plan.Archive; len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
-		t.Errorf("Archive = %v, want %v", got, want)
+	// Only the clash is archived. Sweeping fabric-api.jar too is what emptied
+	// mods/ when a one-mod update was rolled back.
+	if got := plan.Archive; len(got) != 1 || got[0] != "sodium.jar" {
+		t.Errorf("Archive = %v, want [sodium.jar]", got)
 	}
 }
 
@@ -483,8 +482,8 @@ func TestApplyRollbackRestoresAndArchives(t *testing.T) {
 	if err != nil {
 		t.Fatalf("applyRollback: %v", err)
 	}
-	if archived != 2 {
-		t.Errorf("archived = %d, want 2: every jar in mods/ is swept, not only the clashes", archived)
+	if archived != 1 {
+		t.Errorf("archived = %d, want 1: only the clashing jar is displaced", archived)
 	}
 
 	// The snapshot's copies won.
@@ -519,21 +518,18 @@ func TestApplyRollbackRestoresAndArchives(t *testing.T) {
 	if snaps[1].Name != newest {
 		t.Errorf("snaps[1] = %q, want the update's own snapshot %q", snaps[1].Name, newest)
 	}
-	// mods/ now holds exactly the snapshot, and nothing else: the jar that was
-	// never part of the snapshot was swept into the archive rather than left
-	// alone. That is the documented contract, and it is the reason the archive
-	// has to be discoverable.
-	if got := jarNames(t, modsDir); len(got) != 2 {
-		t.Errorf("mods/ holds %v, want just the snapshot's two jars", got)
+	// mods/ holds the snapshot's two jars plus the untouched fabric-api.jar.
+	if got := jarNames(t, modsDir); len(got) != 3 {
+		t.Errorf("mods/ holds %v, want the snapshot's two jars plus fabric-api.jar", got)
 	}
-	if got := jarNames(t, fresh.Path); len(got) != 2 {
-		t.Errorf("archive holds %v, want the two jars that were in mods/", got)
+	if got := readJar(t, filepath.Join(modsDir, "fabric-api.jar")); got != "untouched" {
+		t.Errorf("fabric-api.jar = %q, want it left in place", got)
+	}
+	if got := jarNames(t, fresh.Path); len(got) != 1 {
+		t.Errorf("archive holds %v, want only the displaced sodium.jar", got)
 	}
 	if got := readJar(t, filepath.Join(fresh.Path, "sodium.jar")); got != "newer sodium" {
 		t.Errorf("archived sodium.jar = %q, want the copy that was replaced", got)
-	}
-	if got := readJar(t, filepath.Join(fresh.Path, "fabric-api.jar")); got != "untouched" {
-		t.Errorf("archived fabric-api.jar = %q, want it preserved", got)
 	}
 }
 
@@ -847,7 +843,7 @@ func TestRollbackHumanSummaryAccountsForEveryMovedJar(t *testing.T) {
 	}
 	mustContain(t, out,
 		"2 file(s) restored",
-		"2 current jar(s) archived",
+		"1 current jar(s) archived",
 		"the restore is undoable",
 		"the snapshot's copy replaced the current jar",
 		"1 jar(s) in", removedBucket,
@@ -1037,5 +1033,41 @@ func TestContains(t *testing.T) {
 	}
 	if contains(nil, "a.jar") {
 		t.Error("contains(nil, ...) = true")
+	}
+}
+
+// Regression: rolling back a one-mod update emptied mods/. The update snapshot
+// holds only lithium-0.22.jar; restoring it must take out the lithium-0.24.jar
+// that replaced it (same mod id, different file name) and leave every other mod
+// alone.
+func TestRollbackOfPartialSnapshotKeepsUnrelatedMods(t *testing.T) {
+	modsDir := filepath.Join(t.TempDir(), "mods")
+	root := filepath.Join(modsDir, backupDirName)
+	stamp := "20260101T120000Z"
+	for _, d := range []string{filepath.Join(root, stamp), modsDir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFabricModJar(t, filepath.Join(root, stamp, "lithium-0.22.jar"), "lithium", "0.22")
+	writeFabricModJar(t, filepath.Join(modsDir, "lithium-0.24.jar"), "lithium", "0.24")
+	writeFabricModJar(t, filepath.Join(modsDir, "sodium-0.8.jar"), "sodium", "0.8")
+	writeFabricModJar(t, filepath.Join(modsDir, "modmenu-18.jar"), "modmenu", "18")
+
+	snaps, err := loadSnapshots(root)
+	if err != nil || len(snaps) != 1 {
+		t.Fatalf("snapshots = %v, %v", snaps, err)
+	}
+	plan := planRollback(modsDir, snaps[0])
+	if len(plan.Archive) != 1 || plan.Archive[0] != "lithium-0.24.jar" {
+		t.Fatalf("Archive = %v, want only the newer Lithium", plan.Archive)
+	}
+	if _, err := applyRollback(modsDir, snaps[0], plan); err != nil {
+		t.Fatal(err)
+	}
+	got := jarNames(t, modsDir)
+	want := []string{"lithium-0.22.jar", "modmenu-18.jar", "sodium-0.8.jar"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("mods/ = %v, want %v", got, want)
 	}
 }

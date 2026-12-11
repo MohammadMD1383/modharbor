@@ -416,9 +416,10 @@ snapshot first:
 <mods>/.modharbor-backup/20261002T150405Z/
 ```
 
-`modharbor rollback` puts them back. Restoring is itself undoable: whatever is
-in `mods/` is swept into a fresh snapshot before anything is restored, so a
-rollback can be rolled back.
+`modharbor rollback` puts them back. Restoring is itself undoable: the jars it
+displaces (the same file name, or the same mod id, such as the newer Lithium an
+update installed) are moved into a fresh snapshot first, so a rollback can be
+rolled back. Every other mod in `mods/` is left alone.
 
 ```console
 $ modharbor rollback --list

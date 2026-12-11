@@ -8,6 +8,7 @@ import (
 	"github.com/MohammadMD1383/modharbor/internal/instance"
 	"github.com/MohammadMD1383/modharbor/internal/modmeta"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
+	"github.com/MohammadMD1383/modharbor/internal/verrange"
 	"github.com/spf13/cobra"
 )
 
@@ -44,11 +45,12 @@ mods.toml), so it works offline and needs no network lookup.
 
 			deps := collectDeps(inst, rows)
 			present := presentIDs(inst, rows)
+			versions := presentVersions(inst, rows)
+			for i := range deps {
+				deps[i].Satisfied, deps[i].Installed = depSatisfied(deps[i].Dep, deps[i].Range, present, versions)
+			}
 
 			if flagJSON {
-				for i := range deps {
-					deps[i].Satisfied = present[strings.ToLower(deps[i].Dep)]
-				}
 				return printJSON(deps)
 			}
 
@@ -58,12 +60,12 @@ mods.toml), so it works offline and needs no network lookup.
 			if missing {
 				shown := 0
 				for _, d := range deps {
-					if present[strings.ToLower(d.Dep)] {
+					if d.Satisfied {
 						continue
 					}
 					shown++
 					ui.Task("warn", ui.Pad(ui.Truncate(d.Mod, 28), 30),
-						ui.Bad("needs "+d.Dep)+ui.Faint("  "+d.Range))
+						ui.Bad("needs "+d.Dep)+ui.Faint("  "+d.Range+haveSuffix(d.Installed)))
 				}
 				ui.Blank()
 				if shown == 0 {
@@ -81,14 +83,14 @@ mods.toml), so it works offline and needs no network lookup.
 				return nil
 			}
 
-			tab := ui.NewTable("", "MOD", "REQUIRES", "RANGE")
+			tab := ui.NewTable("", "MOD", "REQUIRES", "RANGE", "INSTALLED")
 			tab.Align(0, ui.AlignRight)
 			for _, d := range deps {
 				mark := ui.OK(ui.SymOK)
-				if !present[strings.ToLower(d.Dep)] {
+				if !d.Satisfied {
 					mark = ui.Bad(ui.SymFail)
 				}
-				tab.Row(mark, ui.Pad(ui.Truncate(d.Mod, 28), 28), ui.Muted(d.Dep), ui.Faint(orDash(d.Range)))
+				tab.Row(mark, ui.Pad(ui.Truncate(d.Mod, 28), 28), ui.Muted(d.Dep), ui.Faint(orDash(d.Range)), ui.Faint(orDash(d.Installed)))
 			}
 			tab.Render()
 			ui.Hint("run `modharbor doctor` for a full compatibility report")
@@ -136,7 +138,74 @@ type depRow struct {
 	Mod       string `json:"mod"`
 	Dep       string `json:"dependency"`
 	Range     string `json:"range,omitempty"`
+	Installed string `json:"installed,omitempty"`
 	Satisfied bool   `json:"satisfied"`
+}
+
+// presentVersions maps each available mod id to the versions installed for
+// it: jars' own versions, nested libraries' versions, and the loader version
+// of the instance.
+func presentVersions(inst *instance.Info, rows []ScannedMod) map[string][]string {
+	out := map[string][]string{}
+	add := func(id, v string) {
+		id, v = strings.ToLower(strings.TrimSpace(id)), strings.TrimSpace(v)
+		if id != "" && v != "" {
+			out[id] = append(out[id], v)
+		}
+	}
+	modsDir := inst.ModsDirOrDefault()
+	for _, r := range rows {
+		jar := filepath.Join(modsDir, r.FileName)
+		if meta, err := modmeta.Read(jar); err == nil && meta != nil {
+			add(meta.ModID, meta.Version)
+		}
+		if nested, err := modmeta.ReadNested(jar); err == nil {
+			for _, n := range nested {
+				add(n.ModID, n.Version)
+			}
+		}
+	}
+	// Minecraft itself is left out on purpose: doctor already warns when a
+	// mod declares another Minecraft version, and that stays a warning.
+	switch inst.Type {
+	case instance.TypeFabric:
+		add("fabricloader", inst.LoaderVersion)
+	case instance.TypeQuilt:
+		add("quilt_loader", inst.LoaderVersion)
+	case instance.TypeForge:
+		add("forge", inst.LoaderVersion)
+	case instance.TypeNeoForge:
+		add("neoforge", inst.LoaderVersion)
+	}
+	return out
+}
+
+// depSatisfied reports whether a dependency is present in a version its range
+// accepts, and the installed version(s) for display. A version or range that
+// cannot be parsed counts as satisfied: presence is all that can be said.
+func depSatisfied(dep, spec string, present map[string]bool, versions map[string][]string) (bool, string) {
+	id := strings.ToLower(dep)
+	if !present[id] {
+		return false, ""
+	}
+	have := versions[id]
+	if len(have) == 0 {
+		return true, ""
+	}
+	for _, v := range have {
+		if ok, _ := verrange.Satisfies(v, spec); ok {
+			return true, v
+		}
+	}
+	return false, strings.Join(have, ", ")
+}
+
+// haveSuffix renders "  (installed: X)" when a version is known.
+func haveSuffix(v string) string {
+	if v == "" {
+		return ""
+	}
+	return "  (installed: " + v + ")"
 }
 
 // collectDeps reads each jar's own metadata and returns declared

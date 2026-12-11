@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/MohammadMD1383/modharbor/internal/app"
 	"github.com/MohammadMD1383/modharbor/internal/config"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
 	"github.com/MohammadMD1383/modharbor/internal/modmeta"
@@ -53,7 +54,7 @@ considered, and only release builds unless --channel beta or alpha is given.
 			if channel != "" {
 				a.Config.Update.Channel = config.NormalizeChannel(channel)
 			}
-			instRef, projects := splitArgs(args)
+			instRef, projects := splitArgs(args, instanceIDs(a))
 			if len(projects) == 0 {
 				return fail("no project given")
 			}
@@ -174,56 +175,53 @@ func installedModsJSON(mods []installedMod) []installedModJSON {
 // names an instance we fall back to the flag rather than to nothing; leaving it
 // empty is not the same thing, because ResolveInstance would then quietly use a
 // different instance than the user asked for on the command line.
-func splitArgs(args []string) (instRef string, projects []string) {
-	if ref, rest := positionalInstance(args); ref != "" {
+//
+// isInstance reports whether a bare word is the id of a real instance. A
+// trailing argument is taken as the instance only when it is a path or a known
+// instance id. Guessing from the spelling ("-mod", "-fabric") misread slugs
+// such as "xaeros-minimap-mod" or "cloth-config-fabric" as instances.
+func splitArgs(args []string, isInstance func(string) bool) (instRef string, projects []string) {
+	if ref, rest := positionalInstance(args, isInstance); ref != "" {
 		return ref, rest
 	}
 	return flagInstance, args
 }
 
-// positionalInstance picks an instance out of the positional arguments.
-//
-// An argument is taken as the instance when it contains a path separator or
-// otherwise looks like an instance name. Guessing this way is deliberate: a
-// Modrinth slug never contains a path separator, so the only way to misread it
-// is to name a mod after an instance, which is not worth a prompt.
-func positionalInstance(args []string) (instRef string, projects []string) {
+func positionalInstance(args []string, isInstance func(string) bool) (instRef string, projects []string) {
 	for i, arg := range args {
 		if strings.ContainsAny(arg, "/\\") {
-			return arg, args[:i]
+			return arg, append(append([]string(nil), args[:i]...), args[i+1:]...)
 		}
 	}
-	if len(args) > 1 {
+	if len(args) > 1 && isInstance != nil {
 		last := args[len(args)-1]
-		if looksLikeInstanceRef(last) {
+		if isInstance(last) {
 			return last, args[:len(args)-1]
 		}
 	}
 	return "", args
 }
 
-func looksLikeInstanceRef(s string) bool {
-	if strings.Contains(s, "/") || strings.Contains(s, "\\") {
-		return true
+// instanceIDs returns a matcher for the instance ids that exist under the
+// configured Minecraft directory.
+func instanceIDs(a *app.App) func(string) bool {
+	ids := map[string]bool{}
+	if insts, err := a.Instances(); err == nil {
+		for _, in := range insts {
+			ids[strings.ToLower(in.ID)] = true
+		}
 	}
-	if _, err := os.Stat(s); err == nil {
-		return true
-	}
-	// Names that embed a Minecraft version are almost always instances.
-	return strings.Contains(s, "-fabric") ||
-		strings.Contains(s, "-forge") ||
-		strings.Contains(s, "-quilt") ||
-		strings.Contains(s, "-neoforge") ||
-		strings.Contains(s, "-mod")
+	return func(s string) bool { return ids[strings.ToLower(s)] }
 }
 
 // ─── remove ─────────────────────────────────────────────────────────────────
 
 func newRemoveCmd() *cobra.Command {
 	var (
-		dryRun  bool
-		yes     bool
-		keepJar bool
+		dryRun    bool
+		yes       bool
+		keepFiles bool
+		purge     bool
 	)
 
 	cmd := &cobra.Command{
@@ -231,14 +229,21 @@ func newRemoveCmd() *cobra.Command {
 		Aliases: []string{"rm", "uninstall"},
 		Short:   "Remove mods from an instance",
 		Long: strings.TrimSpace(`
-Remove mods by name, mod id or project id.
+Remove mods by name, mod id, project id or file name.
 
-Matching is forgiving: "ipn", "libIPN" and "inventoryprofilesnext" all resolve
-to the same jar. Use --dry-run to confirm what would go before it goes.
+Each name must match exactly one installed mod. Matching ignores case and
+punctuation ("Mod Menu", "modmenu" and "mod-menu" are the same), but it never
+guesses from a prefix: a name that matches nothing or more than one jar is an
+error that lists the candidates.
+
+Removed jars are moved to mods/.modharbor-backup/removed/ so they can be put
+back; pass --purge to delete them instead. Without a terminal to confirm on,
+--yes is required.
 `),
 		Example: strings.TrimSpace(`
   modharbor remove sodium
   modharbor remove sodium zoomify --dry-run
+  modharbor remove sodium-fabric-0.8.9+mc26.1.1.jar --yes
 `),
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -246,7 +251,7 @@ to the same jar. Use --dry-run to confirm what would go before it goes.
 			if err != nil {
 				return fail("%v", err)
 			}
-			instRef, wanted := splitArgs(args)
+			instRef, wanted := splitArgs(args, instanceIDs(a))
 			inst, err := resolveInstance(a, []string{instRef})
 			if err != nil {
 				return err
@@ -266,61 +271,62 @@ to the same jar. Use --dry-run to confirm what would go before it goes.
 				return fail("%v", err)
 			}
 
-			matched := matchMods(rows, wanted)
-			if len(matched) == 0 {
-				ui.Warn("nothing matched %s", strings.Join(wanted, ", "))
-				ui.Hint("run `modharbor list` to see what is installed")
+			matched, problems := matchMods(rows, wanted)
+			if len(problems) > 0 {
+				for _, p := range problems {
+					ui.Warn("%s", p)
+				}
+				ui.Hint("run `modharbor list` to see what is installed, or name the jar file exactly")
 				return exitWithCode(1, nil)
 			}
 
-			ui.Heading("Remove", inst.Label())
-			ui.Blank()
-			for _, m := range matched {
-				ui.Task("del", ui.Pad(truncateName(m.Title, 30), 30), ui.Faint(m.FileName))
+			if !dryRun && !yes && !interactive() {
+				return fail("refusing to remove %d mod(s) without confirmation; pass --yes (or --dry-run to preview)", len(matched))
 			}
-			ui.Blank()
 
+			if !flagJSON {
+				ui.Heading("Remove", inst.Label())
+				ui.Blank()
+				for _, m := range matched {
+					ui.Task("del", ui.Pad(truncateName(orDash(m.Title), 30), 30), ui.Faint(m.FileName))
+				}
+				ui.Blank()
+			}
+
+			backupDir := filepath.Join(inst.ModsDirOrDefault(), backupDirName, removedBucket)
 			if !dryRun {
-				if !yes && interactive() {
+				if !yes {
 					p := newPrompter(false)
-					if !p.Confirm(fmt.Sprintf("  Remove %d mod(s)?", len(matched)), false) {
+					if !p.Confirm(fmt.Sprintf("Remove %d mod(s)?", len(matched)), false) {
 						ui.Blank()
 						ui.Info("nothing was removed")
 						return nil
 					}
 				}
-				if keepJar {
-					// Move rather than delete, so the user can put it back.
-					backupDir := filepath.Join(inst.ModsDirOrDefault(), ".modharbor-backup", "removed")
-					if err := os.MkdirAll(backupDir, 0o755); err != nil {
-						return fail("%v", err)
-					}
-					for _, m := range matched {
-						from := filepath.Join(inst.ModsDirOrDefault(), m.FileName)
-						to := filepath.Join(backupDir, m.FileName)
-						if err := os.Rename(from, to); err != nil {
-							ui.Warn("could not move %s: %v", m.FileName, err)
+				for _, m := range matched {
+					from := filepath.Join(inst.ModsDirOrDefault(), m.FileName)
+					if purge {
+						if err := os.Remove(from); err != nil {
+							return fail("could not remove %s: %v", m.FileName, err)
 						}
+						continue
 					}
-				} else {
-					for _, m := range matched {
-						if err := os.Remove(filepath.Join(inst.ModsDirOrDefault(), m.FileName)); err != nil {
-							ui.Warn("could not remove %s: %v", m.FileName, err)
-						}
+					if err := moveFile(from, filepath.Join(backupDir, m.FileName)); err != nil {
+						return fail("could not move %s to the backup: %v", m.FileName, err)
 					}
 				}
 			}
 
 			if flagJSON {
-				return printJSON(map[string]any{"removed": len(matched), "dryRun": dryRun})
+				return printJSON(map[string]any{"removed": len(matched), "dryRun": dryRun, "purged": purge && !dryRun})
 			}
 			verb := "Removed"
 			if dryRun {
 				verb = "Would remove"
 			}
 			ui.Success("%s %d mod(s)", verb, len(matched))
-			if keepJar && !dryRun {
-				ui.Hint("jars were moved to .modharbor-backup/removed/ — restore them by moving them back")
+			if !purge && !dryRun {
+				ui.Hint("the jars are in " + ui.Path(backupDir) + "; move one back to restore it")
 			}
 			ui.Blank()
 			return nil
@@ -330,31 +336,58 @@ to the same jar. Use --dry-run to confirm what would go before it goes.
 	f := cmd.Flags()
 	f.BoolVar(&dryRun, "dry-run", false, "show what would be removed")
 	f.BoolVarP(&yes, "yes", "y", false, "skip confirmation")
-	f.BoolVar(&keepJar, "keep-files", false, "move the jars to a backup instead of deleting")
+	f.BoolVar(&purge, "purge", false, "delete the jars instead of moving them to the backup")
+	f.BoolVar(&keepFiles, "keep-files", false, "move the jars to the backup (now the default)")
+	_ = f.MarkHidden("keep-files")
 	return cmd
 }
 
 // matchMods resolves user-supplied names against scanned mods.
-func matchMods(rows []ScannedMod, wanted []string) []ScannedMod {
-	var out []ScannedMod
+//
+// Every name must identify exactly one jar. A name that matches nothing, or
+// matches several jars, is reported as a problem rather than guessed at: the
+// old prefix match made `remove l` delete Lithium.
+func matchMods(rows []ScannedMod, wanted []string) (out []ScannedMod, problems []string) {
+	taken := map[string]bool{}
 	for _, w := range wanted {
 		w = strings.TrimSpace(w)
 		if w == "" {
 			continue
 		}
 		needle := modmeta.NormalizeName(w)
+		var hits []ScannedMod
 		for _, r := range rows {
-			if modmeta.NormalizeName(r.Title) == needle ||
-				modmeta.NormalizeName(r.ModID) == needle ||
-				modmeta.NormalizeName(r.ProjectID) == needle ||
-				strings.EqualFold(r.FileName, w) ||
-				strings.HasPrefix(strings.ToLower(r.FileName), strings.ToLower(w)) {
-				out = append(out, r)
+			if strings.EqualFold(r.FileName, w) {
+				hits = []ScannedMod{r}
 				break
 			}
+			if needle == "" {
+				continue
+			}
+			if (r.Title != "" && modmeta.NormalizeName(r.Title) == needle) ||
+				(r.ModID != "" && modmeta.NormalizeName(r.ModID) == needle) ||
+				(r.ProjectID != "" && modmeta.NormalizeName(r.ProjectID) == needle) ||
+				modmeta.NormalizeName(strings.TrimSuffix(r.FileName, filepath.Ext(r.FileName))) == needle {
+				hits = append(hits, r)
+			}
+		}
+		switch len(hits) {
+		case 0:
+			problems = append(problems, fmt.Sprintf("nothing matched %q", w))
+		case 1:
+			if !taken[hits[0].FileName] {
+				taken[hits[0].FileName] = true
+				out = append(out, hits[0])
+			}
+		default:
+			names := make([]string, len(hits))
+			for i, h := range hits {
+				names[i] = h.FileName
+			}
+			problems = append(problems, fmt.Sprintf("%q matches %d jars (%s); name the file to remove", w, len(hits), strings.Join(names, ", ")))
 		}
 	}
-	return out
+	return out, problems
 }
 
 // ─── info ───────────────────────────────────────────────────────────────────

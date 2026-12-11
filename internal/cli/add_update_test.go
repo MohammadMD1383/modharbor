@@ -113,6 +113,15 @@ func TestSplitArgsHonoursInstanceFlag(t *testing.T) {
 			wantProjects: []string{"sodium"},
 		},
 		{
+			// Regression: a slug that merely looks like an instance name
+			// ("-mod", "-fabric") was taken as the instance.
+			name:         "slug ending in -mod is a project, not an instance",
+			args:         []string{"sodium", "xaeros-minimap-mod"},
+			flagInstance: "26.3-fabric-mod",
+			wantInst:     "26.3-fabric-mod",
+			wantProjects: []string{"sodium", "xaeros-minimap-mod"},
+		},
+		{
 			// Empty here is correct: ResolveInstance turns it into the config
 			// default, which is the third link in the chain.
 			name:         "empty without a flag defers to the config",
@@ -126,7 +135,7 @@ func TestSplitArgsHonoursInstanceFlag(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			flagInstance = tc.flagInstance
-			gotInst, gotProjects := splitArgs(tc.args)
+			gotInst, gotProjects := splitArgs(tc.args, func(s string) bool { return s == "26.3-fabric-mod" })
 			if gotInst != tc.wantInst {
 				t.Errorf("instance = %q, want %q", gotInst, tc.wantInst)
 			}

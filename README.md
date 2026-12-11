@@ -286,7 +286,7 @@ embedded under `overrides/` with its real digests — the pack always round-trip
 | `update [instance]` (`up`) | Install available updates. Interactive by default; `--all`, `--dry-run`, `--yes`, `--include`, `--exclude`, `--allow-downgrade`, `--quiet-summary` |
 | `migrate <source> <target>` | Copy mods between instances, resolving versions for the target. `--dry-run`, `--copy-unknown`, `--allow-downgrade`, `--with-configs`, `--version-channel`, `--include`, `--exclude`, `--yes`, `--quiet-summary` |
 | `add <project...> [instance]` | Install from Modrinth by slug, project id or URL. `--channel`, `--no-deps`, `--dry-run`, `--yes` |
-| `remove <mod...> [instance]` (`rm`) | Remove by name, mod id or file name. `--keep-files` moves to the backup dir instead of deleting, `--dry-run`, `--yes` |
+| `remove <mod...> [instance]` (`rm`) | Remove by exact name, mod id, project id or file name (ambiguous names are refused). Jars are moved to `.modharbor-backup/removed/`; `--purge` deletes instead. `--dry-run`, `--yes` (required without a terminal) |
 | `info <project>` | Show a Modrinth project's details |
 | `search <query>` | Search Modrinth. `-n/--limit`, `--loader`, `--category`, `-s/--sort` |
 | `rollback [instance]` | Put back the jars the last `migrate` or `update` replaced. `--list` to see snapshots, `--to <stamp>` for a specific one, `--dry-run`, `--yes` |
@@ -436,7 +436,7 @@ $ modharbor rollback --list
   └─ restore the newest with `modharbor rollback 26.3-fabric-mod`
 ```
 
-`doctor --fix` and `remove --keep-files` use the same directory under
+`doctor --fix` and `remove` use the same directory under
 `duplicates/` and `removed/`. Those two are *buckets*, not snapshots:
 `rollback` deliberately skips them, because restoring them would undo a removal
 you asked for.
@@ -618,7 +618,7 @@ modharbor rollback --to 20261002T142027Z
 
 If `rollback` reports no snapshots, that instance has not had a `migrate` or
 `update` that replaced anything — and if it mentions jars in `removed/`, those
-came from `remove --keep-files`, which is a separate bucket and not a rollback
+came from `remove`, which is a separate bucket and not a rollback
 target. Move them back by hand if you want them.
 
 ### Minecraft still crashes

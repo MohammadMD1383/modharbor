@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -75,6 +76,13 @@ func requireInstanceArg(args []string) (string, error) {
 // recognises it and adds the "try: modharbor instances" hint.
 func resolveInstance(a *app.App, args []string) (*instance.Info, error) {
 	ref, err := requireInstanceArg(args)
+	if fi, statErr := os.Stat(ref); ref == "" || statErr != nil || !fi.IsDir() {
+		// Not a direct path, so the instance has to come from the Minecraft
+		// folder; say so plainly if there is none.
+		if dirErr := checkMinecraftDir(a); dirErr != nil {
+			return nil, dirErr
+		}
+	}
 	if err != nil && a.Config.DefaultInstance == "" {
 		return nil, err
 	}
@@ -86,6 +94,18 @@ func resolveInstance(a *app.App, args []string) (*instance.Info, error) {
 		return nil, err
 	}
 	return inst, nil
+}
+
+// checkMinecraftDir explains a missing Minecraft folder instead of surfacing
+// a bare "stat ...: no such file or directory".
+func checkMinecraftDir(a *app.App) error {
+	dir := a.MinecraftDir()
+	fi, err := os.Stat(dir)
+	if err == nil && fi.IsDir() {
+		return nil
+	}
+	return fmt.Errorf("no Minecraft folder at %s (is Minecraft installed and launched at least once?)\n\n"+
+		"Point modharbor at it with --minecraft <path> or `modharbor config set minecraftDir <path>`", dir)
 }
 
 // errNoInstance is returned when no instance could be determined.

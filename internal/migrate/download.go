@@ -1,6 +1,8 @@
 package migrate
 
 import (
+	"github.com/MohammadMD1383/modharbor/internal/version"
+
 	"context"
 	"crypto/sha512"
 	"encoding/hex"
@@ -33,7 +35,7 @@ func downloadTo(ctx context.Context, url, destPath, expectSHA512, _ string) erro
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "modharbor/1.0")
+	req.Header.Set("User-Agent", version.UserAgent())
 
 	resp, err := httpClient.Do(req)
 	if err != nil {

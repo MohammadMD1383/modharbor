@@ -8,16 +8,48 @@ package version
 import (
 	"fmt"
 	"runtime"
+	"runtime/debug"
+	"strings"
 )
 
 var (
 	// Version is the semantic version of the build.
-	Version = "0.1.0"
+	// "dev" is replaced from the module build info when the binary was
+	// installed with `go install ...@vX.Y.Z`.
+	Version = "dev"
 	// Commit is the git revision the binary was built from.
 	Commit = "unknown"
 	// Date is the RFC3339 build timestamp.
 	Date = "unknown"
 )
+
+func init() { fromBuildInfo(debug.ReadBuildInfo) }
+
+// fromBuildInfo fills Version and Commit from the module build info when the
+// linker did not set them (go install / go build without ldflags).
+func fromBuildInfo(read func() (*debug.BuildInfo, bool)) {
+	info, ok := read()
+	if !ok || info == nil {
+		return
+	}
+	if Version == "dev" {
+		if v := info.Main.Version; v != "" && v != "(devel)" {
+			Version = strings.TrimPrefix(v, "v")
+		}
+	}
+	if Commit == "unknown" {
+		for _, s := range info.Settings {
+			if s.Key == "vcs.revision" && s.Value != "" {
+				Commit = s.Value
+			}
+		}
+	}
+}
+
+// UserAgent is the User-Agent modharbor sends to every API and download host.
+func UserAgent() string {
+	return "modharbor/" + Version + " (+https://github.com/MohammadMD1383/modharbor)"
+}
 
 // GoVersion reports the Go runtime used for this build.
 func GoVersion() string { return runtime.Version() }

@@ -10,6 +10,8 @@
 package curseforge
 
 import (
+	"github.com/MohammadMD1383/modharbor/internal/version"
+
 	"bytes"
 	"context"
 	"encoding/json"
@@ -28,7 +30,7 @@ import (
 const DefaultBaseURL = "https://api.curseforge.com/v1"
 
 // UserAgent identifies modharbor to CurseForge.
-const UserAgent = "modharbor/1.0 (https://github.com/MohammadMD1383/modharbor)"
+var UserAgent = version.UserAgent()
 
 // ErrNoAPIKey is returned when an operation needs a key that is not set.
 var ErrNoAPIKey = errors.New("curseforge: no API key configured (run `modharbor config set curseforge.apiKey <key>`)")

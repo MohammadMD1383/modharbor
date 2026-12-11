@@ -146,10 +146,11 @@ func TestDoctorJSONLeavesAnAbsentFixAbsent(t *testing.T) {
 	const instID = "26.3-fabric-mod"
 
 	fx := newFakeModrinth(t)
-	// A jar that is not an archive is the one finding doctor raises without a
-	// fix: nothing modharbor offers will make the metadata appear.
+	// A valid archive with no mod descriptor is the one finding doctor raises
+	// without a fix: nothing modharbor offers will make the metadata appear.
+	// (A file that is not an archive at all is reported as corrupt instead.)
 	mcDir, _ := newTestInstance(t, instID, map[string][]byte{
-		"mystery-1.0.jar": []byte("not a jar at all\n"),
+		"mystery-1.0.jar": zipWith(t, map[string]string{"README.txt": "no descriptor here\n"}),
 	})
 	writeTestConfig(t, mcDir, fx.API())
 

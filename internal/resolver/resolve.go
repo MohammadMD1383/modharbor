@@ -15,7 +15,9 @@
 package resolver
 
 import (
+	"archive/zip"
 	"context"
+	"errors"
 	"regexp"
 	"sort"
 	"strings"
@@ -193,6 +195,19 @@ func (r *Resolver) Resolve(ctx context.Context, c Candidate) Result {
 		return res
 	}
 
+	// A file that is not a readable zip cannot be a mod. Name matching would
+	// otherwise map "broken.jar" full of garbage onto a stranger's project
+	// called "Broken"; report it as corrupt instead.
+	if c.Path != "" && !IsReadableJar(c.Path) {
+		res.Resolution = store.Resolution{
+			SHA1:       c.SHA1,
+			SourceFile: c.FileName,
+			Method:     MethodUnmatched,
+		}
+		res.Err = ErrCorrupt
+		return res
+	}
+
 	// 2. CurseForge project id recorded by the launcher.
 	if v := r.byCurseForgeID(ctx, c); v != nil {
 		res.Resolution = *v
@@ -222,6 +237,21 @@ func (r *Resolver) Resolve(ctx context.Context, c Candidate) Result {
 	}
 	res.Err = ErrUnmatched
 	return res
+}
+
+// ErrCorrupt signals that the file is not a readable jar (truncated download,
+// wrong file type), so it was never matched by name.
+var ErrCorrupt = errors.New("not a readable jar: corrupt, truncated or not a zip archive")
+
+// IsReadableJar reports whether path opens as a zip archive with at least one
+// entry. Every Minecraft mod is a jar, and a jar is a zip.
+func IsReadableJar(path string) bool {
+	zr, err := zip.OpenReader(path)
+	if err != nil {
+		return false
+	}
+	defer zr.Close()
+	return len(zr.File) > 0
 }
 
 // ErrUnmatched signals that no provider could identify the jar.

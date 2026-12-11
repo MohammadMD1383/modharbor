@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/MohammadMD1383/modharbor/internal/app"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
@@ -46,6 +47,7 @@ func installProjects(ctx context.Context, a *app.App, inst *instance.Info, proje
 		skipped   []string
 		seen      = map[string]bool{}
 		queue     = projects
+		backupDir string
 	)
 
 	for len(queue) > 0 {
@@ -104,6 +106,17 @@ func installProjects(ctx context.Context, a *app.App, inst *instance.Info, proje
 		// wrote nothing. The transfer exists only to draw the progress bar, so
 		// there is nothing to construct when no download happens.
 		if !dryRun {
+			// A jar with the same file name is about to be overwritten. Keep
+			// a copy in a restorable snapshot first; add used to overwrite it
+			// silently.
+			if _, err := os.Stat(filepath.Join(modsDir, file.Filename)); err == nil {
+				if backupDir == "" {
+					backupDir = filepath.Join(modsDir, backupDirName, nextStamp(modsDir, time.Now()))
+				}
+				if err := copyFileTo(filepath.Join(modsDir, file.Filename), filepath.Join(backupDir, file.Filename)); err != nil {
+					return nil, nil, fmt.Errorf("backing up %s: %w", file.Filename, err)
+				}
+			}
 			if err := downloadInto(ctx, url, filepath.Join(modsDir, file.Filename),
 				file.SHA512(), newTransfer(proj.Title, file.Size)); err != nil {
 				return nil, nil, fmt.Errorf("downloading %s: %w", proj.Title, err)

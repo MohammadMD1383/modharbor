@@ -681,20 +681,20 @@ func (e *Engine) materialize(ctx context.Context, results []Result, srcDir strin
 		return firstErr
 	}
 
-	// Removals happen after installs so a failure never leaves a gap.
+	// Replacements: the new jar is downloaded and verified first, and only
+	// then is the old one removed. The old order removed first, so a failed
+	// download left the mod missing.
 	for _, r := range results {
-		if r.Action != ActionReplace {
-			continue
-		}
-		old := filepath.Join(modsDir, r.SourceFile)
-		if _, err := os.Stat(old); err == nil {
-			_ = os.Remove(old)
-		}
-		if r.DownloadURL == "" {
+		if r.Action != ActionReplace || r.DownloadURL == "" {
 			continue
 		}
 		if err := downloadTo(ctx, r.DownloadURL, filepath.Join(modsDir, r.TargetFile), r.ExpectedSHA512, r.SHA1); err != nil {
 			return err
+		}
+		if r.SourceFile != "" && r.SourceFile != r.TargetFile {
+			if err := os.Remove(filepath.Join(modsDir, r.SourceFile)); err != nil && !os.IsNotExist(err) {
+				return fmt.Errorf("removing replaced %s: %w", r.SourceFile, err)
+			}
 		}
 	}
 

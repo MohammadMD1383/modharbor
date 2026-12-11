@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -889,6 +890,9 @@ func TestInstallReportsAMissingArchive(t *testing.T) {
 // permissions a backup tool changed. One unreadable file must not abort an
 // import that could otherwise complete.
 func TestInstallKeepsGoingPastAnUnreadableJar(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod 0 does not make a file unreadable on Windows")
+	}
 	isolateEnv(t)
 	s := newInstallStub(t, bodyStub(installJarBody))
 	dir := t.TempDir()

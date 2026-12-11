@@ -210,16 +210,26 @@ func TestDefaultPathsUsesAppDataOnWindows(t *testing.T) {
 		t.Skip("XDG_DATA_HOME is the answer everywhere else")
 	}
 	home := isolate(t)
-	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "xdg-data"))
+	t.Setenv("XDG_DATA_HOME", "")
 
 	p, err := DefaultPaths()
 	if err != nil {
 		t.Fatal(err)
 	}
-	// On Windows the XDG variable is deliberately ignored: the launcher and
-	// the other TLauncher-era tools keep state under %LOCALAPPDATA%.
+	// Without an explicit XDG_DATA_HOME, Windows keeps state under
+	// %LOCALAPPDATA% like the launcher does.
 	if want := filepath.Join(home, "AppData", "Local", "modharbor"); p.DataDir != want {
 		t.Errorf("DataDir = %q, want %q", p.DataDir, want)
+	}
+
+	// An explicit XDG_DATA_HOME is honoured on Windows too.
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "xdg-data"))
+	p, err = DefaultPaths()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(home, "xdg-data", "modharbor"); p.DataDir != want {
+		t.Errorf("DataDir with XDG_DATA_HOME = %q, want %q", p.DataDir, want)
 	}
 }
 

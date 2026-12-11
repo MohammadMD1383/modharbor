@@ -16,13 +16,10 @@ import (
 
 // outcmdOptions are the shared flags for outdated / update.
 type outcmdOptions struct {
-	dryRun         bool
 	force          bool
 	allowDowngrade bool
 	include        []string
 	exclude        []string
-	yes            bool
-	backup         bool
 }
 
 func newOutdatedCmd() *cobra.Command {

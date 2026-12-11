@@ -176,8 +176,6 @@ func cfFileJSON(id int64, name, date string, versions []string, sha1 string) str
 	}`, id, cfModID, name, name, date, id, name, strings.Join(v, ","), sha1, cfSHA512, cfMD5, cfModID)
 }
 
-const cfRightVersions = "26.3, Fabric"
-
 func cfRightBody() string {
 	return cfFileJSON(cfFileRight, "sodium-fabric-0.6.1.jar", "2025-01-05T10:00:00Z", []string{"26.3", "Fabric"}, cfSHA1Right)
 }

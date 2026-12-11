@@ -344,8 +344,7 @@ func TestExportFallsBackToOverrides(t *testing.T) {
 	// A jar nobody has published: Modrinth answers 404 for its digest.
 	const jarBody = "a locally built jar nobody can download"
 
-	var srv *httptest.Server
-	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/v2/version_file/") {
 			http.Error(w, `{"error":"not_found"}`, http.StatusNotFound)
 			return

@@ -36,19 +36,16 @@ func NewTable(headers ...string) *Table {
 // Row appends a row. Missing cells are padded automatically.
 func (t *Table) Row(cells ...string) {
 	t.rows = append(t.rows, cells)
-	return
 }
 
 // RowF appends a row built with fmt.Sprintf semantics.
 func (t *Table) RowF(format string, a ...any) {
 	t.rows = append(t.rows, []string{fmt.Sprintf(format, a...)})
-	return
 }
 
 // Footer appends a bold summary row rendered after a separator rule.
 func (t *Table) Footer(cells ...string) {
 	t.footers = append(t.footers, cells)
-	return
 }
 
 // Align sets the alignment for column i.

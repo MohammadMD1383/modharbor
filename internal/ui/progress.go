@@ -13,7 +13,6 @@ import (
 // automatically when stderr is not a terminal.
 type Spinner struct {
 	label  string
-	final  string
 	w      io.Writer
 	frames []rune
 	mu     sync.Mutex

@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MohammadMD1383/modharbor/internal/config"
 	"github.com/MohammadMD1383/modharbor/internal/hashutil"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
 )
@@ -473,6 +474,19 @@ func writeTestConfig(t *testing.T, mcDir, apiBase string) {
 		mcDir, apiBase)
 	if err := os.WriteFile(filepath.Join(cfgDir, "config.json"), []byte(cfg), 0o600); err != nil {
 		t.Fatalf("write config: %v", err)
+	}
+
+	// Prove the CLI will actually read the file just written. If config
+	// discovery ever stops honouring XDG_CONFIG_HOME on some platform, the
+	// client silently falls back to the live Modrinth API; fail loudly here
+	// instead.
+	loaded, _, err := config.Load("")
+	if err != nil {
+		t.Fatalf("load test config: %v", err)
+	}
+	if loaded.Modrinth.BaseURL != apiBase {
+		t.Fatalf("test config not picked up: Modrinth base URL = %q, want %q (tests must never reach the live API)",
+			loaded.Modrinth.BaseURL, apiBase)
 	}
 }
 

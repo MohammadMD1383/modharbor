@@ -1067,14 +1067,14 @@ func TestInstallWritesOverridesOnce(t *testing.T) {
 	const cfgBody = `{"quality":"fast"}`
 	const cfgPath = OverridesPrefix + "config/sodium.json"
 	pack := loadArchivePack(t, "", map[string]string{
-		IndexName: fmt.Sprintf(`{
+		IndexName: `{
 		  "formatVersion": 1,
 		  "game": "minecraft",
 		  "versionId": "1.0.0",
 		  "name": "overrides",
 		  "files": [],
 		  "dependencies": {"minecraft": "26.3"}
-		}`),
+		}`,
 		cfgPath: cfgBody,
 	})
 

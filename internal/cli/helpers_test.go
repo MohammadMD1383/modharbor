@@ -200,8 +200,10 @@ func TestMatchModsResolvesEveryNamingStyle(t *testing.T) {
 		{"mod id", []string{"sodium"}, []string{"sodium-0.10.0.jar"}},
 		{"project id", []string{"AANobbMI"}, []string{"sodium-0.10.0.jar"}},
 		{"exact file name", []string{"sodium-0.10.0.jar"}, []string{"sodium-0.10.0.jar"}},
-		{"file name prefix", []string{"sodium-0.10"}, []string{"sodium-0.10.0.jar"}},
-		{"file name prefix ignores case", []string{"SODIUM-0.10"}, []string{"sodium-0.10.0.jar"}},
+		{"file name without .jar", []string{"sodium-0.10.0"}, []string{"sodium-0.10.0.jar"}},
+		// Regression: prefixes used to match, so `remove l` removed Lithium.
+		{"a single letter matches nothing", []string{"l"}, nil},
+		{"a file name prefix matches nothing", []string{"sodium-0.10"}, nil},
 		{"several references resolve in order", []string{"lithium", "sodium"},
 			[]string{"lithium-fabric-0.2.0.jar", "sodium-0.10.0.jar"}},
 		{"blank references are dropped", []string{"", "   ", "sodium"}, []string{"sodium-0.10.0.jar"}},
@@ -211,7 +213,8 @@ func TestMatchModsResolvesEveryNamingStyle(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var got []string
-			for _, m := range matchMods(rows, tc.wanted) {
+			matched, _ := matchMods(rows, tc.wanted)
+			for _, m := range matched {
 				got = append(got, m.FileName)
 			}
 			if strings.Join(got, ",") != strings.Join(tc.want, ",") {
@@ -221,23 +224,25 @@ func TestMatchModsResolvesEveryNamingStyle(t *testing.T) {
 	}
 }
 
-// Two jars presenting the same mod id are indistinguishable to matchMods, and
-// the command deletes what it is handed. Taking the first row rather than
-// erroring or returning both is a deliberate choice — deleting one of two
-// copies is the right outcome — but it is only safe while the choice is
-// deterministic, so it is pinned here.
-func TestMatchModsResolvesAnAmbiguousReferenceToTheFirstRow(t *testing.T) {
+// Two jars presenting the same mod id are ambiguous. remove must not pick one
+// silently; it reports both file names so the user can name the one to go.
+func TestMatchModsRefusesAnAmbiguousReference(t *testing.T) {
 	rows := []ScannedMod{
 		{FileName: "b-sodium-1.0.jar", Title: "Sodium", ModID: "sodium"},
 		{FileName: "a-sodium-2.0.jar", Title: "Sodium", ModID: "sodium"},
 	}
 
-	got := matchMods(rows, []string{"sodium"})
-	if len(got) != 1 {
-		t.Fatalf("matched %d jars, want exactly 1: %v", len(got), got)
+	got, problems := matchMods(rows, []string{"sodium"})
+	if len(got) != 0 {
+		t.Fatalf("matched %v, want nothing for an ambiguous name", got)
 	}
-	if got[0].FileName != rows[0].FileName {
-		t.Errorf("matched %q, want the first row %q", got[0].FileName, rows[0].FileName)
+	if len(problems) != 1 || !strings.Contains(problems[0], "b-sodium-1.0.jar") || !strings.Contains(problems[0], "a-sodium-2.0.jar") {
+		t.Errorf("problems = %v, want one naming both jars", problems)
+	}
+	// Naming the file resolves it.
+	got, problems = matchMods(rows, []string{"a-sodium-2.0.jar"})
+	if len(got) != 1 || len(problems) != 0 {
+		t.Errorf("by file name: got %v, problems %v", got, problems)
 	}
 }
 

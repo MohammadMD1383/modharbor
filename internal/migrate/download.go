@@ -131,22 +131,34 @@ func copyFile(src, dst string) error {
 // backupDirName is the subdirectory replaced files are moved into.
 const backupDirName = ".modharbor-backup"
 
-// backupReplacements moves files that will be replaced into a timestamped
-// backup directory, so an interrupted migration is always recoverable.
+// backupReplacements copies every jar about to be replaced or re-fetched into a
+// timestamped snapshot under mods/.modharbor-backup/.
+//
+// The jars are copied, not moved: the originals stay in mods/ until their
+// replacement has downloaded and verified, so a failed or interrupted download
+// never leaves the mod missing. Same-name replacements and re-fetches are
+// backed up too; before, those were overwritten with no copy kept.
 func backupReplacements(modsDir string, results []Result) error {
+	seen := map[string]bool{}
 	var toBackup []string
 	for _, r := range results {
-		if r.Action != ActionReplace || r.SourceFile == "" {
+		var name string
+		switch r.Action {
+		case ActionReplace:
+			name = r.SourceFile
+		case ActionReinstall:
+			name = r.TargetFile
+		default:
 			continue
 		}
-		if r.TargetFile == r.SourceFile {
+		if name == "" || seen[name] {
 			continue
 		}
-		path := filepath.Join(modsDir, r.SourceFile)
-		if _, err := os.Stat(path); err != nil {
+		if _, err := os.Stat(filepath.Join(modsDir, name)); err != nil {
 			continue
 		}
-		toBackup = append(toBackup, r.SourceFile)
+		seen[name] = true
+		toBackup = append(toBackup, name)
 	}
 	if len(toBackup) == 0 {
 		return nil
@@ -157,14 +169,8 @@ func backupReplacements(modsDir string, results []Result) error {
 		return err
 	}
 	for _, name := range toBackup {
-		from := filepath.Join(modsDir, name)
-		to := filepath.Join(dir, name)
-		if err := os.Rename(from, to); err != nil {
-			// Fall back to a copy when the rename crosses filesystems.
-			if cerr := copyFile(from, to); cerr != nil {
-				return fmt.Errorf("backing up %s: %w", name, err)
-			}
-			_ = os.Remove(from)
+		if err := copyFile(filepath.Join(modsDir, name), filepath.Join(dir, name)); err != nil {
+			return fmt.Errorf("backing up %s: %w", name, err)
 		}
 	}
 	return nil

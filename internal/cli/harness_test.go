@@ -204,6 +204,10 @@ type fakeModrinth struct {
 	// the search endpoint, as the `search` command itself does.
 	searchHits []map[string]any
 
+	// failFiles makes every jar download answer 500, to exercise the paths
+	// that must not lose a jar when a download fails.
+	failFiles bool
+
 	mu       sync.Mutex
 	requests []string
 }
@@ -247,6 +251,10 @@ func (f *fakeModrinth) serve(w http.ResponseWriter, r *http.Request) {
 	// Jar payloads, served outside /v2 so they are trivially distinguishable
 	// from API calls in the request log.
 	if body, ok := f.jar(r.URL.Path); ok {
+		if f.failFiles {
+			http.Error(w, "boom", http.StatusInternalServerError)
+			return
+		}
 		_, _ = w.Write(body)
 		return
 	}

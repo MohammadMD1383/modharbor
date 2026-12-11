@@ -60,7 +60,7 @@ before you run anything:
 
 ```console
 $ sha256sum -c checksums.txt
-modharbor_0.1.0_linux_amd64.tar.gz: OK
+modharbor_0.2.0_linux_amd64.tar.gz: OK
 …
 ```
 
@@ -68,7 +68,7 @@ Then confirm the binary is the one you think it is:
 
 ```console
 $ modharbor version
-modharbor 0.1.0 (abc1234)
+modharbor 0.2.0 (abc1234)
   built:    2026-10-02T15:04:05Z
   runtime:  go1.23.0 linux/amd64
 ```

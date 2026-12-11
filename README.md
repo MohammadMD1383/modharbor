@@ -194,7 +194,7 @@ amd64/arm64 are attached to
 
 ```console
 $ modharbor version
-modharbor 0.1.0
+modharbor 0.2.0
   built:    2026-10-02T15:04:05Z
   runtime:  go1.23.0 linux/amd64
 ```
@@ -295,7 +295,7 @@ embedded under `overrides/` with its real digests — the pack always round-trip
 | `link <mod> <project>` | Pin a jar to a project by hand (authoritative; never overwritten) |
 | `unlink <mod>` (`unpin`) | Drop a manual link so automatic identification resumes |
 | `doctor [instance]` | Diagnose the reasons Minecraft fails to start. `--fix` moves duplicate jars to the backup dir |
-| `deps [instance]` | Declared dependencies and whether they are satisfied. `--missing` shows only the gaps |
+| `deps [instance]` | Declared dependencies, the installed version, and whether it is in the declared range. `--missing` shows only the gaps |
 | `cache` (`state`) | `info`, `path`, `clear`, `prune`, `forget <sha1>` |
 | `instances` (`profiles`) | List the instances modharbor can see |
 | `config` | `list`, `get <key>`, `set <key> <value>`, `path` |
@@ -315,7 +315,7 @@ embedded under `overrides/` with its real digests — the pack always round-trip
 | `-v, --verbose` | Verbose logging |
 | `--offline` | Use cached data only; make no network requests |
 | `--channel <name>` | `release`, `beta` or `alpha` for this run |
-| `--loader <name>` | `fabric`, `forge`, `neoforge` or `quilt`; assumed when the instance declares none (e.g. a vanilla folder with no loader metadata) |
+| `--loader <name>` | `fabric`, `forge`, `neoforge` or `quilt`; assumed when the instance declares none (e.g. a vanilla folder with no loader metadata). Quilt instances also accept Fabric builds |
 | `-h, --help`, `-V, --version` | Cobra's own |
 
 ---

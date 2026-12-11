@@ -7,7 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
+### Security
+
+- **Zip-slip in `.mrpack` import is closed.** Manifest paths and archive
+  override entries are validated (no `..`, absolute paths, drive letters or
+  Windows backslash tricks), and pack downloads are only fetched over https
+  from Modrinth's CDN, GitHub and GitLab (loopback allowed for tests/mirrors).
+
 ### Added
+
+- **Dependency version ranges are checked.** `deps` shows the installed
+  version and marks out-of-range dependencies; `doctor` reports
+  "X needs a different version of Y" (e.g. Iris wanting Sodium 0.9.x next to
+  0.8.9). Fabric/Quilt predicates and Forge Maven ranges are understood;
+  anything unparseable is never reported as a mismatch.
+- **Quilt instances use Fabric builds** when a project publishes no Quilt
+  build, since Quilt loads Fabric mods.
+- `remove --json`, `remove --purge`.
 
 - **`import` now reports download progress.** Each jar pulled from a `.mrpack`
   drives the same stderr progress bar other downloads use, labelled by file
@@ -40,6 +58,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`remove` is safe by default.** Names must match exactly one jar (no prefix
+  guessing; ambiguous names list the candidates), removed jars are moved to
+  `mods/.modharbor-backup/removed/` (use `--purge` to delete), and without a
+  terminal `--yes` is required. `--keep-files` is now a hidden no-op.
+- **The version is real.** `go install ...@vX.Y.Z` builds report that version
+  (from the module build info) instead of a hard-coded 0.1.0, and every request
+  sends `User-Agent: modharbor/<version> (+repo URL)`.
+- **CI gates releases**: `release.yml` reuses `ci.yml`, so a tag only publishes
+  after tests pass on Linux, macOS and Windows plus lint.
+- XDG_CONFIG_HOME / XDG_CACHE_HOME / XDG_DATA_HOME are honoured on every OS.
+
 - **goreleaser is pinned to the `~> v2` line in both workflows**, replacing
   `version: latest`. A release should be built by a known goreleaser, not by
   whatever happens to be newest on the day the tag is pushed.
@@ -54,6 +83,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for the same reason, since nfpm hard-fails on a glob that matches nothing.
 
 ### Fixed
+
+- **Downloads failed on Windows** (directory fsync returned "Access is
+  denied"); CRLF checkouts also broke gofmt on Windows.
+- **`rollback` archived unrelated mods** added after the snapshot; it now only
+  displaces jars that clash with a restored one by name or mod id.
+- **`migrate` preview wrote files** before the confirmation prompt; it is now
+  a true dry run, and declining leaves the target untouched.
+- **`add --no-deps` was inverted** and `add` ignored `--channel` when picking
+  a build.
+- **`update --dry-run` counted unchanged mods as updates** in its table.
+- **Corrupt or non-zip jars** were name-matched to random projects; they are
+  now reported as "not a readable jar" by `scan` and `doctor`.
+- **A failed replacement download lost the old jar**; replace now downloads
+  first and backs up, and `add` backs up a same-named jar it overwrites.
+- **`remove l` removed Lithium** (prefix match), and slugs ending in `-mod`
+  were mistaken for instance ids.
+- **Exported `.mrpack` files violated the spec** by listing overrides in
+  `files[]` without `downloads`.
+- A missing Minecraft folder now explains itself instead of printing
+  "stat …: no such file or directory".
+- The `instances` table right-aligned the wrong column; a stray blank line
+  before prompts; unmatched mods had an empty reason; dead code removed.
 
 - **A config file that already existed kept whatever mode it had, so an API key
   could land in a world-readable file.** `SECURITY.md` promises `config.json` is
@@ -408,5 +459,6 @@ replaces, and a written reason for every mod it declines to move.
 - **Metadata reads are size-capped** (4 MiB per descriptor entry, 64 MiB per
   nested jar) so a hostile or malformed archive cannot exhaust memory.
 
-[Unreleased]: https://github.com/MohammadMD1383/modharbor/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/MohammadMD1383/modharbor/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/MohammadMD1383/modharbor/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/MohammadMD1383/modharbor/releases/tag/v0.1.0

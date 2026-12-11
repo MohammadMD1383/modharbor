@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/MohammadMD1383/modharbor/internal/config"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
 	"github.com/MohammadMD1383/modharbor/internal/modmeta"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
@@ -19,7 +20,7 @@ func newAddCmd() *cobra.Command {
 	var (
 		channel  string
 		dryRun   bool
-		withDeps bool
+		noDeps   bool
 		yes      bool
 	)
 
@@ -30,15 +31,15 @@ func newAddCmd() *cobra.Command {
 Install one or more Modrinth projects into an instance.
 
 Each project may be a slug ("sodium"), a project id ("AANobbMI") or a full
-URL. Dependencies are resolved recursively unless --no-deps is passed, which is
-what you want for things like Sodium that require the Sodium core library.
+URL. Required dependencies (Fabric API for most Fabric mods, for example) are
+installed too; pass --no-deps to install only the projects you named.
 
 Only builds matching the instance's Minecraft version and loader are
-considered.
+considered, and only release builds unless --channel beta or alpha is given.
 `),
 		Example: strings.TrimSpace(`
   modharbor add sodium
-  modharbor add sodium zoomify --all
+  modharbor add sodium zoomify --yes
   modharbor add sodium --instance 26.3-fabric-mod
   modharbor add https://modrinth.com/mod/lithium
   modharbor add sodium --channel beta --dry-run
@@ -50,7 +51,7 @@ considered.
 				return fail("%v", err)
 			}
 			if channel != "" {
-				a.Config.Update.Channel = channel
+				a.Config.Update.Channel = config.NormalizeChannel(channel)
 			}
 			instRef, projects := splitArgs(args)
 			if len(projects) == 0 {
@@ -65,7 +66,7 @@ considered.
 				inst.ID, inst.ModsDirOrDefault(), loaderName(inst.Type), a.Channel())
 
 			ctx := cmd.Context()
-			installed, skipped, err := installProjects(ctx, a, inst, projects, withDeps, dryRun, a.Channel())
+			installed, skipped, err := installProjects(ctx, a, inst, projects, !noDeps, dryRun, a.Channel())
 			if err != nil {
 				return fail("%v", err)
 			}
@@ -114,7 +115,7 @@ considered.
 	f := cmd.Flags()
 	f.StringVar(&channel, "channel", "", "release channel: release, beta, alpha")
 	f.BoolVar(&dryRun, "dry-run", false, "resolve and report without downloading")
-	f.BoolVar(&withDeps, "no-deps", false, "do not install dependencies")
+	f.BoolVar(&noDeps, "no-deps", false, "do not install required dependencies")
 	f.BoolVarP(&yes, "yes", "y", false, "skip confirmation")
 	return cmd
 }

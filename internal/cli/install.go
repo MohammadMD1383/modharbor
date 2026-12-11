@@ -219,9 +219,19 @@ func bestCompatible(ctx context.Context, cli *modrinth.Client, projectID, mcVers
 		return nil, fmt.Sprintf("no %s build for MC %s", loader, mcVersion)
 	}
 
-	// Modrinth returns versions newest first, but we sort explicitly so
-	// releases win over betas when the channel allows both.
-	sorted := append([]modrinth.Version(nil), vers...)
+	// The channel is a hard filter: on the default release channel a beta or
+	// alpha build is never installed. Before this, add ranked every type
+	// equally and installed whatever was newest, betas included.
+	allowed := modrinth.FilterByChannel(vers, channel)
+	if len(allowed) == 0 {
+		if len(modrinth.FilterByChannel(vers, modrinth.ChannelBeta)) > 0 {
+			return nil, fmt.Sprintf("only a beta build exists for MC %s; retry with --channel beta", mcVersion)
+		}
+		return nil, fmt.Sprintf("only an alpha build exists for MC %s; retry with --channel alpha", mcVersion)
+	}
+
+	// Releases win over betas when the channel allows both.
+	sorted := append([]modrinth.Version(nil), allowed...)
 	sortVersionsByPreference(sorted, channel)
 
 	for i := range sorted {

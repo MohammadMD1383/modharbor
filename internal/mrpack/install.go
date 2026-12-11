@@ -105,10 +105,19 @@ func InstallWithProgress(ctx context.Context, mr *modrinth.Client, pack *Modpack
 // request, and even then the version id is read from the dependency map so a
 // whole pack costs one batch call rather than one call per mod.
 func resolveURL(ctx context.Context, mr *modrinth.Client, pack *Modpack, f File) (string, error) {
+	var rejected []string
 	for _, u := range f.Downloads {
-		if u != "" {
-			return u, nil
+		if u == "" {
+			continue
 		}
+		if err := checkDownloadURL(u); err != nil {
+			rejected = append(rejected, err.Error())
+			continue
+		}
+		return u, nil
+	}
+	if len(rejected) > 0 {
+		return "", fmt.Errorf("no allowed download URL: %s", strings.Join(rejected, "; "))
 	}
 	if mr == nil {
 		return "", fmt.Errorf("no download URL and no Modrinth client available")
@@ -266,6 +275,11 @@ func extractOverrides(pack *Modpack, dest string) (int, error) {
 			continue
 		}
 		target := filepath.Join(dest, filepath.FromSlash(rel))
+		// Defence in depth: Load already rejects escaping paths, but nothing
+		// may ever be written outside the destination.
+		if r, err := filepath.Rel(dest, target); err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) || filepath.IsAbs(r) {
+			return written, fmt.Errorf("%s: refusing to write outside %s", f.Path, dest)
+		}
 		ok, err := writeOverride(zf, target, f)
 		if err != nil {
 			return written, fmt.Errorf("%s: %w", f.Path, err)

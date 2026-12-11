@@ -105,10 +105,11 @@ type File struct {
 
 // Name returns the file's base name, which is what lands in a mods directory.
 func (f File) Name() string {
-	if i := strings.LastIndex(f.Path, "/"); i >= 0 {
-		return f.Path[i+1:]
+	p := normalisePath(f.Path)
+	if i := strings.LastIndex(p, "/"); i >= 0 {
+		return p[i+1:]
 	}
-	return f.Path
+	return p
 }
 
 // SHA1 returns the file's declared SHA-1 digest, normalised.
@@ -285,6 +286,13 @@ func Load(path string) (*Modpack, error) {
 	if err := mp.validate(); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	for i := range mp.Files {
+		clean, err := safeRelPath(mp.Files[i].Path)
+		if err != nil {
+			return nil, fmt.Errorf("%s: refusing unsafe file entry: %w", path, err)
+		}
+		mp.Files[i].Path = clean
+	}
 
 	overrides, err := readOverrides(&zr.Reader)
 	if err != nil {
@@ -321,6 +329,9 @@ func readOverrides(zr *zip.Reader) ([]File, error) {
 	for _, f := range zr.File {
 		if f.FileInfo().IsDir() || !isOverridePath(f.Name) {
 			continue
+		}
+		if _, err := safeRelPath(f.Name); err != nil {
+			return nil, fmt.Errorf("refusing unsafe archive entry: %w", err)
 		}
 		h, err := hashZipEntry(f)
 		if err != nil {

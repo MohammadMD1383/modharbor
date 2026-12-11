@@ -184,7 +184,7 @@ mods and nothing else.
 				return renderImportPlan(inst, pack, args[0], mods, overrides, withOverrides)
 			}
 
-			if !yes && ui.IsInteractive() && !flagQuiet {
+			if !yes && interactive() && !flagQuiet {
 				ui.Heading("Import", inst.Label()+"  "+ui.Arrow()+"  "+ui.Path(args[0]))
 				ui.Blank()
 				ui.Task("add", fmt.Sprintf("%d mod(s) to install", len(mods)),
@@ -194,7 +194,7 @@ mods and nothing else.
 						ui.Muted("into the instance root"))
 				}
 				ui.Blank()
-				p := ui.NewPrompter(false)
+				p := newPrompter(false)
 				if !p.Confirm("\n  Install these?", false) {
 					ui.Blank()
 					ui.Info("nothing was installed")

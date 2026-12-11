@@ -114,14 +114,20 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 				OnProgress:     migrateProgress(dryRun),
 			}
 
-			if !dryRun && !yes && !yesToAll && ui.IsInteractive() {
-				// Show the plan before touching anything.
-				preview, err := eng.Run(cmd.Context(), src, dst, opts)
+			if !dryRun && !yes && !yesToAll && interactive() {
+				// Show the plan before touching anything. The preview must be a
+				// dry run: Engine.Run materialises as it decides, so a plain
+				// run here downloaded every jar before the question was even
+				// asked, and answering "no" changed nothing back.
+				previewOpts := opts
+				previewOpts.DryRun = true
+				previewOpts.OnProgress = migrateProgress(true)
+				preview, err := eng.Run(cmd.Context(), src, dst, previewOpts)
 				if err != nil {
 					return fail("%v", err)
 				}
 				renderMigration(src, dst, preview, true)
-				p := ui.NewPrompter(false)
+				p := newPrompter(false)
 				if !p.Confirm("\n  Apply these changes?", false) {
 					ui.Blank()
 					ui.Info("nothing was changed")
@@ -354,6 +360,11 @@ func actionDetail(r migrate.Result) string {
 		return ui.Warnc(r.Reason)
 	case migrate.ActionDuplicate:
 		return ui.Warnc(r.Reason)
+	case migrate.ActionUnmatched:
+		if r.Reason != "" {
+			return ui.Faint(r.Reason)
+		}
+		return ui.Faint("no upstream match — pass --copy-unknown to carry it over")
 	default:
 		return ""
 	}

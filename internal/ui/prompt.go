@@ -3,6 +3,7 @@ package ui
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -12,14 +13,23 @@ import (
 // is not a TTY (CI, pipes, --yes).
 type Prompter struct {
 	r      *bufio.Reader
-	w      *os.File
+	w      io.Writer
 	assume bool
+	// scripted marks a prompter built over explicit I/O: it always asks,
+	// whether or not a terminal is attached.
+	scripted bool
 }
 
 // NewPrompter builds a prompter. When assume is true every question returns
 // the default, which is what --non-interactive does.
 func NewPrompter(assume bool) *Prompter {
 	return &Prompter{r: bufio.NewReader(os.Stdin), w: os.Stdout, assume: assume}
+}
+
+// NewPrompterIO builds a Prompter over an arbitrary reader and writer, so
+// tests can answer prompts without a terminal.
+func NewPrompterIO(r io.Reader, w io.Writer, assume bool) *Prompter {
+	return &Prompter{r: bufio.NewReader(r), w: w, assume: assume, scripted: true}
 }
 
 func (p *Prompter) readLine() (string, bool) {
@@ -31,10 +41,14 @@ func (p *Prompter) readLine() (string, bool) {
 }
 
 func (p *Prompter) ask(prompt, def string) string {
-	if p.assume || !IsInteractive() {
+	if p.assume || (!p.scripted && !IsInteractive()) {
 		return def
 	}
-	s := paint(Palette.Brand, "?") + " " + prompt
+	// Leading blank lines belong before the "?" marker. Printing the marker
+	// first left a stray "? " line above every multi-line prompt.
+	body := strings.TrimLeft(prompt, "\n")
+	lead := prompt[:len(prompt)-len(body)]
+	s := lead + "  " + paint(Palette.Brand, "?") + " " + strings.TrimSpace(body)
 	if def != "" {
 		s += " " + paint(Palette.Faint, "["+def+"]")
 	}

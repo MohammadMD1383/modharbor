@@ -142,14 +142,14 @@ it is.
 				return nil
 			}
 
-			if !yes && ui.IsInteractive() && !flagQuiet {
+			if !yes && interactive() && !flagQuiet {
 				ui.Heading("Rollback", inst.Label()+"  "+ui.Arrow()+"  "+ui.Path(target.Name))
 				ui.Blank()
 				for _, n := range plan.Restore {
 					ui.Task("move", truncateName(n, 30), ui.Muted("will be restored"))
 				}
 				ui.Blank()
-				p := ui.NewPrompter(false)
+				p := newPrompter(false)
 				if !p.Confirm("\n  Restore these files?", false) {
 					ui.Blank()
 					ui.Info("nothing was changed")

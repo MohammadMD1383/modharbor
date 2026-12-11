@@ -225,3 +225,10 @@ func printJSON(v any) error {
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)
 }
+
+// interactive and newPrompter are indirections over the terminal so tests can
+// drive the confirmation paths; production code always uses the ui defaults.
+var (
+	interactive = ui.IsInteractive
+	newPrompter = ui.NewPrompter
+)

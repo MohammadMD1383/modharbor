@@ -119,7 +119,7 @@ everything, or --dry-run to see the list first.
 			}
 
 			// Interactive selection.
-			if !yes && !all && ui.IsInteractive() && !flagQuiet {
+			if !yes && !all && interactive() && !flagQuiet {
 				names := make([]string, 0, updatable)
 				for _, r := range plan.Results {
 					if r.Action == migrate.ActionInstall || r.Action == migrate.ActionReplace ||
@@ -130,7 +130,7 @@ everything, or --dry-run to see the list first.
 							ui.Diff(orDash(r.SourceVersion), r.TargetVersion)))
 					}
 				}
-				p := ui.NewPrompter(false)
+				p := newPrompter(false)
 				def := make([]bool, len(names))
 				for i := range def {
 					def[i] = true

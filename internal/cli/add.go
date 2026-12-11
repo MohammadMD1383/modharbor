@@ -280,8 +280,8 @@ to the same jar. Use --dry-run to confirm what would go before it goes.
 			ui.Blank()
 
 			if !dryRun {
-				if !yes && ui.IsInteractive() {
-					p := ui.NewPrompter(false)
+				if !yes && interactive() {
+					p := newPrompter(false)
 					if !p.Confirm(fmt.Sprintf("  Remove %d mod(s)?", len(matched)), false) {
 						ui.Blank()
 						ui.Info("nothing was removed")

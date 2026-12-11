@@ -92,6 +92,13 @@ func Export(ctx context.Context, mr *modrinth.Client, dir string, instancePath s
 		if err != nil {
 			return ExportResult{}, err
 		}
+		if isOverridePath(f.Path) {
+			// The spec requires every files[] entry to carry downloads; an
+			// override is shipped as bytes under overrides/ instead and must
+			// not be listed (Modrinth and Prism reject such packs).
+			res.Overrides++
+			continue
+		}
 		mp.Files = append(mp.Files, f)
 		mp.Dependencies[f.Path] = Dependency{
 			ProjectID:      m.ProjectID,
@@ -99,11 +106,7 @@ func Export(ctx context.Context, mr *modrinth.Client, dir string, instancePath s
 			FileName:       m.FileName,
 			DependencyType: EnvRequired,
 		}
-		if isOverridePath(f.Path) {
-			res.Overrides++
-		} else {
-			res.Resolved++
-		}
+		res.Resolved++
 	}
 
 	out := filepath.Join(dir, packFileName(inst.ID, mcVersion))
@@ -111,7 +114,7 @@ func Export(ctx context.Context, mr *modrinth.Client, dir string, instancePath s
 		return ExportResult{}, err
 	}
 	res.Path = out
-	res.Total = len(mp.Files)
+	res.Total = res.Resolved + res.Overrides
 	return res, nil
 }
 

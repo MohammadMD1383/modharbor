@@ -1,6 +1,7 @@
 package version
 
 import (
+	"runtime/debug"
 	"strings"
 	"testing"
 )
@@ -73,5 +74,35 @@ func TestBannerIncludesDateWhenSet(t *testing.T) {
 func TestGoVersionLooksLikeAToolchain(t *testing.T) {
 	if got := GoVersion(); !strings.HasPrefix(got, "go") {
 		t.Errorf("GoVersion() = %q, want a string starting with %q", got, "go")
+	}
+}
+
+func TestFromBuildInfoUsesModuleVersion(t *testing.T) {
+	oldV, oldC := Version, Commit
+	t.Cleanup(func() { Version, Commit = oldV, oldC })
+	Version, Commit = "dev", "unknown"
+	fromBuildInfo(func() (*debug.BuildInfo, bool) {
+		return &debug.BuildInfo{
+			Main:     debug.Module{Version: "v0.2.0"},
+			Settings: []debug.BuildSetting{{Key: "vcs.revision", Value: "abcdef1234"}},
+		}, true
+	})
+	if Version != "0.2.0" || Commit != "abcdef1234" {
+		t.Errorf("got %q %q", Version, Commit)
+	}
+	if ua := UserAgent(); !strings.Contains(ua, "modharbor/0.2.0") || !strings.Contains(ua, "github.com/MohammadMD1383/modharbor") {
+		t.Errorf("UserAgent() = %q", ua)
+	}
+}
+
+func TestFromBuildInfoKeepsLdflagsVersion(t *testing.T) {
+	oldV := Version
+	t.Cleanup(func() { Version = oldV })
+	Version = "1.2.3"
+	fromBuildInfo(func() (*debug.BuildInfo, bool) {
+		return &debug.BuildInfo{Main: debug.Module{Version: "(devel)"}}, true
+	})
+	if Version != "1.2.3" {
+		t.Errorf("Version = %q, want ldflags value kept", Version)
 	}
 }

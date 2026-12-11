@@ -31,7 +31,6 @@ const (
 	LoaderQuilt    Loader = "quilt"
 	LoaderForge    Loader = "forge"
 	LoaderNeoForge Loader = "neoforge"
-	LoaderModrinth Loader = "modrinth-pack" // placeholder, never matches a jar
 )
 
 // String renders the loader name.
@@ -80,10 +79,6 @@ type Meta struct {
 func (m *Meta) IsEmpty() bool {
 	return m.ModID == "" && m.Name == ""
 }
-
-// IsLibraryOnly reports whether the jar declares itself as a library
-// (Fabric's "environment": "client" absent and a `library` type marker).
-func (m *Meta) IsLibraryOnly() bool { return false }
 
 // ---------------------------------------------------------------- fabric
 

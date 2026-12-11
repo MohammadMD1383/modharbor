@@ -137,6 +137,9 @@ what makes migration correct for launchers that use names like "26.3-fabric-mod"
 			if err != nil {
 				return fail("%v", err)
 			}
+			if err := checkMinecraftDir(a); err != nil {
+				return err
+			}
 			insts, err := a.Instances()
 			if err != nil {
 				return fail("%v\n\nSet it with `modharbor config set minecraftDir <path>`", err)
@@ -171,7 +174,7 @@ what makes migration correct for launchers that use names like "26.3-fabric-mod"
 			}
 
 			tab := ui.NewTable("ID", "MC", "LOADER", "MODS", "LAUNCHER")
-			tab.Align(2, ui.AlignRight)
+			tab.Align(3, ui.AlignRight)
 			for _, i := range insts {
 				mods := ui.Faint("0")
 				if i.ModCount > 0 {

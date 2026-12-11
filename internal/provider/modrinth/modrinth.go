@@ -7,6 +7,8 @@
 package modrinth
 
 import (
+	"github.com/MohammadMD1383/modharbor/internal/version"
+
 	"bytes"
 	"context"
 	"encoding/json"
@@ -29,7 +31,7 @@ const DefaultBaseURL = "https://api.modrinth.com/v2"
 
 // UserAgent identifies modharbor to the API. Modrinth requires a
 // descriptive User-Agent and blocks generic ones.
-const UserAgent = "modharbor/1.0 (https://github.com/MohammadMD1383/modharbor)"
+var UserAgent = version.UserAgent()
 
 // Channel mirrors Modrinth's version_type values.
 type Channel string

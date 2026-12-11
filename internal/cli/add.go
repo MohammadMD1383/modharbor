@@ -18,10 +18,10 @@ import (
 
 func newAddCmd() *cobra.Command {
 	var (
-		channel  string
-		dryRun   bool
-		noDeps   bool
-		yes      bool
+		channel string
+		dryRun  bool
+		noDeps  bool
+		yes     bool
 	)
 
 	cmd := &cobra.Command{

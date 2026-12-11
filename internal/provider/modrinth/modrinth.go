@@ -97,14 +97,15 @@ func (v Version) PrimaryFile() (File, bool) {
 }
 
 // Supports reports whether the version targets the given Minecraft version
-// and loader.
+// and runs on loader (a Fabric build runs on Quilt).
 func (v Version) Supports(mcVersion, loader string) bool {
 	if loader != "" {
 		ok := false
 		for _, l := range v.Loaders {
-			if strings.EqualFold(l, loader) {
-				ok = true
-				break
+			for _, want := range CompatibleLoaders(loader) {
+				if strings.EqualFold(l, want) {
+					ok = true
+				}
 			}
 		}
 		if !ok {
@@ -493,15 +494,47 @@ type VersionListOptions struct {
 	Features []string
 }
 
+// CompatibleLoaders lists the Modrinth loaders whose builds run on loader.
+// Quilt loads Fabric mods, so a Quilt instance can use Fabric builds when a
+// project publishes no Quilt-specific one.
+func CompatibleLoaders(loader string) []string {
+	l := strings.ToLower(strings.TrimSpace(loader))
+	if l == "quilt" {
+		return []string{"quilt", "fabric"}
+	}
+	if l == "" {
+		return nil
+	}
+	return []string{l}
+}
+
+// WithFallbackLoaders expands a loader filter with every loader whose builds
+// also run there (see CompatibleLoaders), keeping order and dropping repeats.
+func WithFallbackLoaders(loaders []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, l := range loaders {
+		for _, c := range CompatibleLoaders(l) {
+			if !seen[c] {
+				seen[c] = true
+				out = append(out, c)
+			}
+		}
+	}
+	return out
+}
+
 // Versions lists every version of a project, newest first.
+//
+// A Quilt loader filter also matches Fabric builds; see CompatibleLoaders.
 func (c *Client) Versions(ctx context.Context, projectID string, opts VersionListOptions) ([]Version, error) {
 	q := url.Values{}
 	if len(opts.GameVersions) > 0 {
 		b, _ := json.Marshal(opts.GameVersions)
 		q.Set("game_versions", string(b))
 	}
-	if len(opts.Loaders) > 0 {
-		b, _ := json.Marshal(opts.Loaders)
+	if loaders := WithFallbackLoaders(opts.Loaders); len(loaders) > 0 {
+		b, _ := json.Marshal(loaders)
 		q.Set("loaders", string(b))
 	}
 	// version_type is deliberately NOT sent upstream. Modrinth accepts only a

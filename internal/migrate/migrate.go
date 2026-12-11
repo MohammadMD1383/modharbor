@@ -584,7 +584,11 @@ func loaderReason(all []modrinth.Version, loader, mcVersion string) string {
 			loaders[l] = true
 		}
 	}
-	if hasGame && !loaders[loader] {
+	supported := false
+	for _, l := range modrinth.CompatibleLoaders(loader) {
+		supported = supported || loaders[l]
+	}
+	if hasGame && !supported {
 		return fmt.Sprintf("this mod does not support %s", loader)
 	}
 	return ""

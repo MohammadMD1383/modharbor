@@ -151,6 +151,15 @@ func planUpdates(ctx context.Context, a *app.App, inst *instance.Info, rows []Sc
 		return nil, err
 	}
 
+	fillPlan(inst, plan, rep)
+	return plan, nil
+}
+
+// fillPlan sorts an engine report into an updatePlan: real updates, mods that
+// are already current, and the reasons a mod has no compatible build. update
+// and outdated share it so they can never disagree about what "to update"
+// means.
+func fillPlan(inst *instance.Info, plan *updatePlan, rep *migrate.Report) {
 	plan.unmatched = rep.Unmatched
 	plan.skipped = rep.Skipped
 	for _, r := range rep.Results {
@@ -175,7 +184,6 @@ func planUpdates(ctx context.Context, a *app.App, inst *instance.Info, rows []Sc
 	sort.SliceStable(plan.updates, func(i, j int) bool {
 		return strings.ToLower(plan.updates[i].Title) < strings.ToLower(plan.updates[j].Title)
 	})
-	return plan, nil
 }
 
 func renderOutdated(inst *instance.Info, plan *updatePlan) {

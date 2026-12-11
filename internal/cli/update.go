@@ -106,10 +106,12 @@ everything, or --dry-run to see the list first.
 				return nil
 			}
 
-			renderOutdated(inst, &updatePlan{
-				updates: plan.Results, current: nil, total: totalMods,
-				unmatched: plan.Unmatched,
-			})
+			// Only real changes go in the table. Passing every result here
+			// listed already-current mods (and unmatched jars) as "to update"
+			// and inflated the count.
+			shown := &updatePlan{total: totalMods}
+			fillPlan(inst, shown, plan)
+			renderOutdated(inst, shown)
 
 			if dryRun {
 				ui.Note("dry run: mods/ is unchanged")

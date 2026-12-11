@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -30,6 +31,9 @@ type ScannedMod struct {
 	Loader     string   `json:"loader,omitempty"`
 	Deps       []string `json:"dependencies,omitempty"`
 	URL        string   `json:"url,omitempty"`
+	// Corrupt marks a file that is not a readable jar (truncated download,
+	// wrong file type). It is never matched by name.
+	Corrupt bool `json:"corrupt,omitempty"`
 }
 
 type scanJSON struct {
@@ -185,6 +189,9 @@ func scanInstance(ctx context.Context, a *app.App, inst *instance.Info, force bo
 			row.Loader = string(c.Meta.Loader)
 			row.Deps = sortedKeys(c.Meta.DependsOn)
 		}
+		if c.Path != "" && !resolver.IsReadableJar(c.Path) {
+			row.Corrupt = true
+		}
 		if prev, ok := st.Lookup(c.SHA1); ok && prev.ProjectID != "" {
 			row.ProjectID = prev.ProjectID
 			row.Provider = prev.Provider
@@ -217,6 +224,7 @@ func toScannedMod(r resolver.Result) ScannedMod {
 		Size:       c.Size,
 		Title:      res.Title,
 		Version:    res.VersionNumber,
+		Corrupt:    errors.Is(r.Err, resolver.ErrCorrupt),
 	}
 	if c.Meta != nil {
 		row.ModID = c.Meta.ModID
@@ -336,6 +344,11 @@ func renderScan(inst *instance.Info, rows []ScannedMod, showAll bool) {
 		ui.Warn("%d mod(s) could not be matched to an upstream project", unresolved)
 		for _, r := range rows {
 			if r.Method == resolver.MethodUnmatched {
+				if r.Corrupt {
+					ui.Task("fail", truncateName(orDash(r.Title), 30),
+						ui.Bad("not a readable jar (corrupt or truncated); re-download or remove it"))
+					continue
+				}
 				ui.Task("skip", truncateName(r.Title, 30),
 					ui.Faint("left as-is; carried across verbatim on migrate"))
 			}

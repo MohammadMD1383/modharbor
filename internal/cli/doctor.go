@@ -203,6 +203,19 @@ func diagnose(ctx context.Context, a *app.App, inst *instance.Info, rows []Scann
 		})
 	}
 
+	// ── corrupt jars ────────────────────────────────────────────────────
+	for _, r := range rows {
+		if !r.Corrupt {
+			continue
+		}
+		out = append(out, finding{
+			severity: sevError,
+			title:    fmt.Sprintf("%s is not a readable jar", r.FileName),
+			detail:   "the file is corrupt, truncated or not a zip archive; the loader will fail on it",
+			fix:      "re-download the mod, or remove the file",
+		})
+	}
+
 	// ── missing required dependencies ───────────────────────────────────
 	// Count the ids of libraries nested inside other mods' jars: Sodium and
 	// Mod Menu bundle several Fabric API modules, and those count as present.

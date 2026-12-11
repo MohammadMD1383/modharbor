@@ -176,15 +176,13 @@ func TestDefaultPathsDerivesFromXDG(t *testing.T) {
 	if want := filepath.Join(home, "data", "modharbor"); p.DataDir != want {
 		t.Errorf("DataDir = %q, want %q", p.DataDir, want)
 	}
-	// os.UserConfigDir/UserCacheDir only honour XDG on Linux; elsewhere they
-	// return the platform location, which is still the answer.
-	if runtime.GOOS == "linux" {
-		if want := filepath.Join(home, "config", "modharbor"); p.ConfigDir != want {
-			t.Errorf("ConfigDir = %q, want %q", p.ConfigDir, want)
-		}
-		if want := filepath.Join(home, "cache", "modharbor"); p.CacheDir != want {
-			t.Errorf("CacheDir = %q, want %q", p.CacheDir, want)
-		}
+	// An explicit XDG_* variable is honoured on every platform. Before this,
+	// macOS ignored it and the CLI tests silently talked to the live API.
+	if want := filepath.Join(home, "config", "modharbor"); p.ConfigDir != want {
+		t.Errorf("ConfigDir = %q, want %q", p.ConfigDir, want)
+	}
+	if want := filepath.Join(home, "cache", "modharbor"); p.CacheDir != want {
+		t.Errorf("CacheDir = %q, want %q", p.CacheDir, want)
 	}
 	if filepath.Base(p.ConfigDir) != "modharbor" || filepath.Base(p.CacheDir) != "modharbor" {
 		t.Errorf("config/cache dirs must live under a modharbor directory, got %q and %q", p.ConfigDir, p.CacheDir)
@@ -212,16 +210,26 @@ func TestDefaultPathsUsesAppDataOnWindows(t *testing.T) {
 		t.Skip("XDG_DATA_HOME is the answer everywhere else")
 	}
 	home := isolate(t)
-	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "xdg-data"))
+	t.Setenv("XDG_DATA_HOME", "")
 
 	p, err := DefaultPaths()
 	if err != nil {
 		t.Fatal(err)
 	}
-	// On Windows the XDG variable is deliberately ignored: the launcher and
-	// the other TLauncher-era tools keep state under %LOCALAPPDATA%.
+	// Without an explicit XDG_DATA_HOME, Windows keeps state under
+	// %LOCALAPPDATA% like the launcher does.
 	if want := filepath.Join(home, "AppData", "Local", "modharbor"); p.DataDir != want {
 		t.Errorf("DataDir = %q, want %q", p.DataDir, want)
+	}
+
+	// An explicit XDG_DATA_HOME is honoured on Windows too.
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "xdg-data"))
+	p, err = DefaultPaths()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(home, "xdg-data", "modharbor"); p.DataDir != want {
+		t.Errorf("DataDir with XDG_DATA_HOME = %q, want %q", p.DataDir, want)
 	}
 }
 

@@ -20,7 +20,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/MohammadMD1383/modharbor/internal/hashutil"
 	"github.com/MohammadMD1383/modharbor/internal/modmeta"
@@ -1044,6 +1043,3 @@ func itoa(n int) string {
 
 // HashOf is a convenience re-export so callers need not import hashutil.
 func HashOf(path string) (string, error) { return hashutil.SHA1File(path) }
-
-// cacheTTL documents the resolver's expectation for the shared store.
-const cacheTTL = 6 * time.Hour

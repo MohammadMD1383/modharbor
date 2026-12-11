@@ -150,8 +150,7 @@ everything, or --dry-run to see the list first.
 				planOpts = opts
 				planOpts.DryRun = true
 				planOpts.OnProgress = migrateProgress(true)
-				plan, err = eng.Run(cmd.Context(), inst, inst, planOpts)
-				if err != nil {
+				if _, err := eng.Run(cmd.Context(), inst, inst, planOpts); err != nil {
 					return fail("%v", err)
 				}
 			}

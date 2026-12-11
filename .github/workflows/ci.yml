@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # release.yml calls this workflow so a tag can only publish from a tree that
+  # passes the full three-OS matrix and lint.
+  workflow_call:
 
 # The CI workflow only ever needs to read the repository. Release tags get
 # their own workflow with `contents: write`.
@@ -72,6 +75,9 @@ jobs:
       # -race on windows/amd64 needs cgo and a C compiler; the mingw-w64
       # toolchain is part of the windows runner image.
       - name: Test
+        # bash on every OS: PowerShell splits `-coverprofile=coverage.out` at the
+        # dot and go test then tries to build a package named ".out".
+        shell: bash
         run: go test -race -covermode=atomic -coverprofile=coverage.out ./...
 
       - name: Upload coverage profile

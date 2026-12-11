@@ -130,27 +130,39 @@ type Paths struct {
 // DefaultPaths derives XDG paths for the current platform.
 func DefaultPaths() (Paths, error) {
 	var p Paths
+	home, _ := os.UserHomeDir()
 
-	if dir, err := os.UserConfigDir(); err == nil {
-		p.ConfigDir = filepath.Join(dir, "modharbor")
-	} else {
-		home, _ := os.UserHomeDir()
-		p.ConfigDir = filepath.Join(home, ".config", "modharbor")
+	// An explicit XDG_* variable wins on every platform, not only on Linux.
+	// os.UserConfigDir and os.UserCacheDir ignore XDG on macOS and Windows,
+	// which made a user's (or a test's) explicit choice silently fall through
+	// to ~/Library or %AppData%.
+	switch {
+	case os.Getenv("XDG_CONFIG_HOME") != "":
+		p.ConfigDir = filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "modharbor")
+	default:
+		if dir, err := os.UserConfigDir(); err == nil {
+			p.ConfigDir = filepath.Join(dir, "modharbor")
+		} else {
+			p.ConfigDir = filepath.Join(home, ".config", "modharbor")
+		}
 	}
 	p.ConfigFile = filepath.Join(p.ConfigDir, "config.json")
 
-	if dir, err := os.UserCacheDir(); err == nil {
-		p.CacheDir = filepath.Join(dir, "modharbor")
-	} else {
-		home, _ := os.UserHomeDir()
-		p.CacheDir = filepath.Join(home, ".cache", "modharbor")
+	switch {
+	case os.Getenv("XDG_CACHE_HOME") != "":
+		p.CacheDir = filepath.Join(os.Getenv("XDG_CACHE_HOME"), "modharbor")
+	default:
+		if dir, err := os.UserCacheDir(); err == nil {
+			p.CacheDir = filepath.Join(dir, "modharbor")
+		} else {
+			p.CacheDir = filepath.Join(home, ".cache", "modharbor")
+		}
 	}
 
-	home, _ := os.UserHomeDir()
-	if runtime.GOOS == "windows" {
-		p.DataDir = filepath.Join(home, "AppData", "Local", "modharbor")
-	} else if dir := os.Getenv("XDG_DATA_HOME"); dir != "" {
+	if dir := os.Getenv("XDG_DATA_HOME"); dir != "" {
 		p.DataDir = filepath.Join(dir, "modharbor")
+	} else if runtime.GOOS == "windows" {
+		p.DataDir = filepath.Join(home, "AppData", "Local", "modharbor")
 	} else {
 		p.DataDir = filepath.Join(home, ".local", "share", "modharbor")
 	}

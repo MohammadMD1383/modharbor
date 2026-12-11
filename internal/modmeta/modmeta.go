@@ -515,11 +515,10 @@ func parseModsToml(s string) (*Meta, bool) {
 		if rng == "" {
 			rng = "*"
 		}
-		kind := strings.ToLower(depMandate)
-		switch {
-		case kind == "true":
+		switch strings.ToLower(depMandate) {
+		case "true":
 			m.DependsOn[depModID] = rng
-		case kind == "false":
+		case "false":
 			m.Recommends[depModID] = rng
 		default:
 			// NeoForge's two-level form lists relationships explicitly.

@@ -62,12 +62,6 @@ const (
 	SymFix     = "✚"
 )
 
-var asciiSymbols = map[string]string{
-	SymOK: "+", SymFail: "x", SymWarn: "!", SymInfo: "*", SymPending: "~",
-	SymArrow: "->", SymBullet: "|", SymMove: "=>", SymPlus: "+",
-	SymMinus: "-", SymStar: "*", SymDot: ".", SymSkip: "0", SymFix: "+",
-}
-
 // Box drawing pieces.
 const (
 	boxTL = "╭"

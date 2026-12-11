@@ -398,6 +398,33 @@ func TestExportFallsBackToOverrides(t *testing.T) {
 	}
 	// And the bytes really are in the archive, so the pack is complete.
 	assertArchiveHas(t, res.Path, wantPath, jarBody)
+
+	// Regression: the override used to be listed in files[] with no
+	// downloads, which the mrpack spec forbids and launchers reject.
+	zr, err := zip.OpenReader(res.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	rc, err := findIndex(t, &zr.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rc.Close()
+	var raw struct {
+		Files []struct {
+			Path      string   `json:"path"`
+			Downloads []string `json:"downloads"`
+		} `json:"files"`
+	}
+	if err := json.NewDecoder(rc).Decode(&raw); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range raw.Files {
+		if len(f.Downloads) == 0 {
+			t.Errorf("files[] entry %q has no downloads", f.Path)
+		}
+	}
 }
 
 // assertArchiveHas checks that an archive contains an exact entry.

@@ -253,6 +253,14 @@ func renderMigration(src, dst *instance.Info, rep *migrate.Report, isPreview boo
 		return actionRank(rows[i].Action) < actionRank(rows[j].Action)
 	})
 
+	// Versions are padded to one width so the file names line up.
+	detailWidth = 0
+	for _, r := range rows {
+		if r.Action == migrate.ActionInstall {
+			detailWidth = max(detailWidth, ui.VisibleWidth(r.TargetVersion))
+		}
+	}
+
 	shown := 0
 	for _, r := range rows {
 		if r.Action == migrate.ActionKeep && r.Warning == "" {
@@ -318,6 +326,9 @@ func renderMigration(src, dst *instance.Info, rep *migrate.Report, isPreview boo
 	if rep.DryRun {
 		ui.Info("dry run: nothing was written")
 		ui.Hint("re-run without --dry-run to apply")
+		if rep.Installed+rep.Replaced > 0 {
+			ui.Hint("dependency ranges are checked once the jars are downloaded; the real run may pick an older build")
+		}
 		ui.Blank()
 		return
 	}
@@ -368,10 +379,13 @@ func actionState(a migrate.Action) string {
 	}
 }
 
+// detailWidth is the column width renderMigration pads versions to.
+var detailWidth int
+
 func actionDetail(r migrate.Result) string {
 	switch r.Action {
 	case migrate.ActionInstall:
-		return ui.OK(r.TargetVersion) + ui.Faint("  "+r.TargetFile)
+		return ui.OK(ui.Pad(r.TargetVersion, detailWidth)) + ui.Faint("  "+r.TargetFile)
 	case migrate.ActionReplace:
 		return ui.Diff(orDash(r.SourceVersion), r.TargetVersion)
 	case migrate.ActionCopy:

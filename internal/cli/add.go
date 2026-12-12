@@ -87,12 +87,19 @@ considered, and only release builds unless --channel beta or alpha is given.
 
 			ui.Heading("Install", inst.Label())
 			ui.Blank()
+			w := 0
+			for _, f := range installed {
+				w = max(w, ui.VisibleWidth(f.version))
+			}
 			for _, f := range installed {
 				state := "add"
 				if dryRun {
 					state = "busy"
 				}
-				ui.Task(state, truncateName(f.name, 30), ui.OK(f.version)+ui.Faint("  "+f.filename))
+				ui.Task(state, truncateName(f.name, 30), ui.OK(ui.Pad(f.version, w))+ui.Faint("  "+f.filename))
+				if f.note != "" {
+					ui.Hint(f.note)
+				}
 			}
 			for _, s := range skipped {
 				ui.Task("skip", truncateName(s, 30), ui.Warnc("already installed"))
@@ -136,6 +143,8 @@ type installedMod struct {
 	// dryRun marks a mod that was planned but deliberately not downloaded,
 	// so the summary can say "would install" instead of claiming it happened.
 	dryRun bool
+	// note explains a build chosen over a newer one.
+	note string
 }
 
 // installedModJSON is the wire contract for one entry of `add --json`.

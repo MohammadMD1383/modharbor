@@ -380,7 +380,7 @@ func renderExport(inst *instance.Info, res mrpack.ExportResult, includeOverrides
 	p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(res.Resolved), 4), ui.OK("referenced by URL"))
 	p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(res.Overrides), 4), ui.Warnc("shipped as overrides"))
 	if includeOverrides {
-		p.Linef("%s  %s", "    —", ui.Muted("configs and resource packs included"))
+		p.Linef("%s  %s", "   —", ui.Muted("configs and resource packs included"))
 	} else {
 		p.Linef("%s  %s", "    —", ui.Faint("configs and resource packs omitted"))
 	}

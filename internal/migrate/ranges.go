@@ -112,6 +112,12 @@ func loaderProblem(p planJar, dst *instance.Info) string {
 	return fmt.Sprintf("%s %s (instance has %s)", id, spec, dst.LoaderVersion)
 }
 
+// LoaderProblem reports the loader range the jar at path declares that inst's
+// loader does not meet, or "" when it fits or says nothing.
+func LoaderProblem(path string, inst *instance.Info) string {
+	return loaderProblem(readPlanJar(path), inst)
+}
+
 // reconcileRanges is the range pass described at the top of this file. jars
 // is a scratch directory owned by the caller.
 func (e *Engine) reconcileRanges(ctx context.Context, results []Result, src, dst *instance.Info, opts Options, jars string) {

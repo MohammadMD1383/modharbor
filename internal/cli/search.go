@@ -113,7 +113,7 @@ default when an instance is in scope, so results are installable as-is.
 					compactCount(h.Follows),
 				)
 			}
-			tab.Footer(fmt.Sprint(res.TotalHits), "results", "", "", "")
+			tab.Footer(fmt.Sprintf("%d results", res.TotalHits), "", "", "", "")
 			tab.Render()
 			ui.Hint("install with `modharbor add <slug>`")
 			ui.Blank()

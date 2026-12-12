@@ -235,8 +235,8 @@ func renderOutdated(inst *instance.Info, plan *updatePlan) {
 	}
 	if !plan.applying {
 		ui.Hint("run `modharbor update` to install these")
+		ui.Blank()
 	}
-	ui.Blank()
 }
 
 func toUpdateEntries(results []migrate.Result) []updateEntry {

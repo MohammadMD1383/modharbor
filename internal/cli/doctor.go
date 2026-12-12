@@ -488,9 +488,9 @@ func modTime(path string) (t time.Time) {
 
 func renderDoctor(inst *instance.Info, findings []finding) {
 	ui.Heading("modharbor doctor", inst.Label())
-	ui.Blank()
 
 	if len(findings) == 0 {
+		ui.Blank()
 		ui.Success("no problems found")
 		ui.Blank()
 		return
@@ -522,7 +522,6 @@ func renderDoctor(inst *instance.Info, findings []finding) {
 			ui.Printf("      %s %s\n", ui.InfoC("fix:"), ui.Muted(f.fix))
 		}
 	}
-	ui.Blank()
 	ui.Blank()
 
 	if errors > 0 {

@@ -481,9 +481,7 @@ func TestWatchLoopSurvivesAFailedCycle(t *testing.T) {
 	// prove the loop recovered instead of merely surviving.
 	jar := filepath.Join(env.inst.ModsDirOrDefault(), watchFixtureMod+"-fabric-"+watchFixtureVersion+".jar")
 	hidden := filepath.Join(t.TempDir(), "sodium.jar")
-	if err := os.Rename(jar, hidden); err != nil {
-		t.Fatal(err)
-	}
+	renameRetrying(t, jar, hidden)
 	waitFor(t, "the failure to be reported", func() bool {
 		return strings.Contains(out.String(), "check failed")
 	})
@@ -491,9 +489,7 @@ func TestWatchLoopSurvivesAFailedCycle(t *testing.T) {
 	// The loop must still be running: a failed cycle is not a reason to exit, so
 	// restoring the jar must produce another successful cycle.
 	cyclesDuringOutage := env.stub.cycleCount()
-	if err := os.Rename(hidden, jar); err != nil {
-		t.Fatal(err)
-	}
+	renameRetrying(t, hidden, jar)
 	waitFor(t, "polling to resume", func() bool { return env.stub.cycleCount() > cyclesDuringOutage })
 
 	cancel()
@@ -664,4 +660,23 @@ func jsonCycleCount(out *safeBuffer) int {
 		}
 	}
 	return n
+}
+
+// renameRetrying moves a file the watch loop may be hashing at that instant.
+// Windows refuses to rename an open file ("being used by another process"), and
+// with a 5ms interval the loop reads the jar almost constantly, so a single
+// attempt made this test flaky on Windows runners.
+func renameRetrying(t *testing.T, from, to string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		err := os.Rename(from, to)
+		if err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }

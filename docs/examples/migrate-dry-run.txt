@@ -1,0 +1,24 @@
+$ modharbor migrate 1.21.1 1.21.4 --dry-run
+
+────────────────────────────────────────────────────────────────────────
+  Migration plan
+  fabric-loader-0.16.10-1.21.1 (MC 1.21.1, Fabric)  →  fabric-loader-0.16.10-1.21.4 (MC 1.21.4, Fabric)
+────────────────────────────────────────────────────────────────────────
+
+  + Fabric API                    0.119.4+1.21.4          fabric-api-0.119.4+1.21.4.jar
+  + Fabric Language Kotlin        1.14.4+kotlin.2.5.0     fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar
+  + FerriteCore                   7.1.3-fabric            ferritecore-7.1.3-fabric.jar
+  + Iris Shaders                  1.8.8+1.21.4-fabric     iris-fabric-1.8.8+mc1.21.4.jar
+  + Lithium                       mc1.21.4-0.15.3-fabric  lithium-fabric-0.15.3+mc1.21.4.jar
+  + Mod Menu                      13.0.4                  modmenu-13.0.4.jar
+  + Sodium                        mc1.21.4-0.6.13-fabric  sodium-fabric-0.6.13+mc1.21.4.jar
+  + YetAnotherConfigLib (YACL)    3.8.2+1.21.4-fabric     yet_another_config_lib_v3-3.8.2+1.21.4-fabric.jar
+
+  ╭ Summary ─────────╮
+  │    8  to install │
+  ╰──────────────────╯
+
+• dry run: nothing was written
+  └─ re-run without --dry-run to apply
+  └─ dependency ranges are checked once the jars are downloaded; the real run may pick an older build
+

@@ -1,0 +1,19 @@
+$ modharbor config list
+
+────────────────────────────────────────────────────────────────────────
+  Configuration
+  ~/.config/modharbor/config.json
+────────────────────────────────────────────────────────────────────────
+
+  minecraftDir       ~/.minecraft
+  defaultInstance    fabric-loader-0.16.10-1.21.1
+  channel            release
+  concurrency        6
+  modrinth.url       https://api.modrinth.com/v2
+  modrinth.apiKey    not set
+  curseForge.apiKey  not set
+  verifyDownloads    true
+  autoBackup         true
+
+  └─ change one with `modharbor config set <key> <value>`
+

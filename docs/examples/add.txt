@@ -1,0 +1,17 @@
+$ modharbor add zoomify --yes
+
+────────────────────────────────────────────────────────────────────────
+  Install
+  fabric-loader-0.16.10-1.21.1 (MC 1.21.1, Fabric)
+────────────────────────────────────────────────────────────────────────
+
+  + Zoomify (Zoom)                2.14.6+1.21.1          Zoomify-2.14.6+1.21.1.jar
+  └─ newer builds need fabricloader >=0.18.0 (instance has 0.16.10)
+  + YetAnotherConfigLib (YACL)    3.7.1+1.21.1-fabric    yet_another_config_lib_v3-3.7.1+1.21.1-fabric.jar
+  └─ newer builds need fabricloader >=0.17.0 (instance has 0.16.10)
+  + Fabric Language Kotlin        1.13.14+kotlin.2.4.20  fabric-language-kotlin-1.13.14+kotlin.2.4.20.jar
+  └─ newer builds need fabricloader >=0.19.5 (instance has 0.16.10)
+  ⊘ Fabric API                    already installed
+
+✔ installed 3 mod(s)
+

@@ -1,0 +1,14 @@
+$ modharbor rollback 1.21.1 --list
+
+────────────────────────────────────────────────────────────────────────
+  Snapshots
+  fabric-loader-0.16.10-1.21.1 (MC 1.21.1, Fabric)  ~/.minecraft/versions/fabric-loader-0.16.10-1.21.1/mods/.modharbor-backup
+────────────────────────────────────────────────────────────────────────
+
+     SNAPSHOT (UTC)    FILES  TAKEN
+  ─────────────────────────────────────
+  ★  20261212T113509Z      5  484ms ago
+
+✔ 1 snapshot, 8.5 MB
+  └─ restore the newest with `modharbor rollback fabric-loader-0.16.10-1.21.1`
+

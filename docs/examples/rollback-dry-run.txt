@@ -1,0 +1,21 @@
+$ modharbor rollback 1.21.1 --dry-run
+
+────────────────────────────────────────────────────────────────────────
+  Rollback plan
+  fabric-loader-0.16.10-1.21.1 (MC 1.21.1, Fabric)  →  20261212T113509Z
+────────────────────────────────────────────────────────────────────────
+
+  ⇢ fabric-api-0.116.13+1.21.1.jar will be restored
+  ⇢ iris-fabric-1.8.7+mc1.21.1.jar will be restored
+  ⇢ lithium-fabric-0.15.2+mc1.21.… will be restored
+  ⇢ modmenu-11.0.4.jar            will be restored
+  ⇢ sodium-fabric-0.8.13+mc1.21.1… will be restored
+
+  ╭ Summary ──────────────────────────╮
+  │    5  to restore                  │
+  │    5  current jars archived first │
+  ╰───────────────────────────────────╯
+
+• dry run: nothing was changed
+  └─ re-run without --dry-run to apply
+

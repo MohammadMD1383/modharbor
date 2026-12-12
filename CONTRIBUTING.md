@@ -35,6 +35,9 @@ go test ./...       # all tests pass
 gofmt -l internal/  # must print nothing
 ```
 
+CI also runs `golangci-lint` (govet, staticcheck, ineffassign, unused) on
+Linux, macOS and Windows with Go 1.23, 1.24 and the latest release.
+
 `gofmt -l` printing a filename means the file is not formatted; run
 `gofmt -w internal/`.
 
@@ -88,7 +91,8 @@ internal/
   provider/curseforge/    CurseForge API v1 client (optional, needs a key)
   ui/                     colour, symbols, tables, panels, prompts, progress
   version/                build metadata injected at link time
-docs/                     architecture and provider notes
+docs/                     the documentation site (MkDocs); reference/ is generated
+scripts/                  docs-examples.sh regenerates docs/examples
 ```
 
 | Package | Responsibility | Does *not* |
@@ -209,7 +213,7 @@ it then.
 - Cache reads and writes for every GET. Resolution asks for the same project
   several times while identifying one mods folder.
 
-See [docs/providers.md](docs/providers.md) for the full guide.
+See [the providers guide](https://mohammadmd1383.github.io/modharbor/internals/providers/) for the full guide.
 
 **2. If it is optional**, make the client refuse to make requests without
 credentials (`ErrNoAPIKey`), and make `app.App` construct it lazily behind
@@ -235,10 +239,33 @@ instead of silently probing a foreign id space.
 `internal/cli/scan.go`'s `methodLabel`, so the confidence chain stays visible to
 users.
 
+## Documentation
+
+The site at <https://mohammadmd1383.github.io/modharbor/> is built with
+[MkDocs Material](https://squidfunk.github.io/mkdocs-material/) from `docs/`
+and deployed by `.github/workflows/docs.yml` on every push to `main`.
+
+- **Command reference** (`docs/reference/commands/`) is generated from the
+  cobra help. After changing a command's `Short`, `Long`, `Example` or flags, run
+  `go generate ./internal/cli`; `TestReferenceIsUpToDate` fails until you do, and
+  `TestMkdocsNavListsEveryCommandPage` fails if a new page is missing from
+  `mkdocs.yml`.
+- **Examples** (`docs/examples/*.txt`) are real output, captured against the
+  live Modrinth API in a throwaway sandbox by `scripts/docs-examples.sh`. Pages
+  include them with `--8<-- "docs/examples/<name>.txt"`. Rebuild the binary and
+  rerun the script when output changes.
+- Preview with `make docs-serve` (needs `pip install mkdocs-material`);
+  `make docs` runs both steps and a strict build.
+
 ## Releasing
 
-`internal/version.Version` is the source of truth. The release workflow injects
-`Version`, `Commit` and `Date` with `-ldflags`, builds `cmd/modharbor` for
-linux/darwin/windows on amd64/arm64, and attaches the binaries to the GitHub
-release. Bump `Version` in `internal/version/version.go`, add a
-`## [x.y.z] - YYYY-MM-DD` section to `CHANGELOG.md`, and tag.
+The version comes from the git tag: goreleaser injects `Version`, `Commit` and
+`Date` into `internal/version` with `-ldflags` (`go install ...@vX.Y.Z` builds
+read it from the module info). To release:
+
+1. Move the `[Unreleased]` notes in `CHANGELOG.md` under a new
+   `## [x.y.z] - YYYY-MM-DD` heading and update the compare links.
+2. Merge to `main` with CI green.
+3. `git tag vX.Y.Z && git push origin vX.Y.Z`. `.github/workflows/release.yml`
+   runs the full CI, then goreleaser publishes the archives, deb/rpm packages
+   and `checksums.txt` to a GitHub release.

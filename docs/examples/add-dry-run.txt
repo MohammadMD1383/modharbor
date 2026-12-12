@@ -1,0 +1,16 @@
+$ modharbor add zoomify --dry-run
+
+────────────────────────────────────────────────────────────────────────
+  Install
+  fabric-loader-0.16.10-1.21.1 (MC 1.21.1, Fabric)
+────────────────────────────────────────────────────────────────────────
+
+  ◐ Zoomify (Zoom)                2.15.2+1.21.1        zoomify-2.15.2+1.21.1.jar
+  ◐ YetAnotherConfigLib (YACL)    3.8.2+1.21.1-fabric  yet_another_config_lib_v3-3.8.2+1.21.1-fabric.jar
+  ◐ Fabric Language Kotlin        1.14.4+kotlin.2.5.0  fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar
+  ⊘ Fabric API                    already installed
+
+✔ would install 3 mod(s)
+dry run: nothing was downloaded and mods/ is unchanged
+  └─ re-run without --dry-run to install for real
+

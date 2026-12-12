@@ -72,7 +72,7 @@ nfpms:
       - deb
       - rpm
     maintainer: MohammadMD1383
-    homepage: https://github.com/MohammadMD1383/modharbor
+    homepage: https://mohammadmd1383.github.io/modharbor/
     license: MIT
     description: >-
       modharbor finds, updates and migrates Minecraft mods: it identifies each

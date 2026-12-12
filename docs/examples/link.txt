@@ -1,0 +1,4 @@
+$ modharbor link ferritecore ferrite-core
+✔ ferritecore-7.0.3-fabric.jar is now pinned to FerriteCore
+sha1 a8a6a34fcda1
+

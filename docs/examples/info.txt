@@ -1,0 +1,21 @@
+$ modharbor info zoomify
+
+────────────────────────────────────────────────────────────────────────
+  Zoomify (Zoom)
+  A zoom mod with infinite customizability.
+────────────────────────────────────────────────────────────────────────
+
+  Project      zoomify
+  Modrinth id  w7ThoJFB
+  Categories   utility
+  Loaders      fabric, neoforge, quilt
+  Downloads    75,489,700
+  License      LGPL-3.0-only
+  Updated      9 Dec 2026
+  URL          https://modrinth.com/mod/zoomify
+
+supports Minecraft 1.21.8, 1.21.9, 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4 (and 25 older)
+fabric-loader-0.16.10-1.21.1: builds exist for MC 1.21.1
+
+  └─ install with `modharbor add zoomify`
+

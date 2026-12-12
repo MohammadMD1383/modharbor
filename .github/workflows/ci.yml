@@ -24,6 +24,11 @@ jobs:
   test:
     name: test (${{ matrix.os }}, go ${{ matrix.go }})
     runs-on: ${{ matrix.os }}
+    # A full run takes about two minutes. One macOS job once sat for fifteen
+    # minutes without starting a single step (no runner picked it up) until
+    # it was cancelled; a hard limit turns that into a quick, obvious failure
+    # that can be re-run instead of a hung check.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:

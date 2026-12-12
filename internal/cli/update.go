@@ -38,7 +38,7 @@ bad update is always recoverable.
 Interactive by default: you choose which mods to apply. Use --all to accept
 everything, or --dry-run to see the list first.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   modharbor update --dry-run
   modharbor update --all
   modharbor update --channel beta
@@ -52,6 +52,9 @@ everything, or --dry-run to see the list first.
 			}
 			inst, err := resolveInstance(a, args)
 			if err != nil {
+				return err
+			}
+			if err := requireMCVersion(inst); err != nil {
 				return err
 			}
 
@@ -109,7 +112,7 @@ everything, or --dry-run to see the list first.
 			// Only real changes go in the table. Passing every result here
 			// listed already-current mods (and unmatched jars) as "to update"
 			// and inflated the count.
-			shown := &updatePlan{total: totalMods}
+			shown := &updatePlan{total: totalMods, applying: !dryRun}
 			fillPlan(inst, shown, plan)
 			renderOutdated(inst, shown)
 
@@ -242,11 +245,19 @@ func renderUpdateResult(inst *instance.Info, rep *migrate.Report) {
 				ui.OK(r.TargetVersion)+ui.Faint("  "+r.TargetFile))
 		case migrate.ActionReplace:
 			ui.Task("move", truncateName(r.Title, 30), ui.Diff(orDash(r.SourceVersion), r.TargetVersion))
+		case migrate.ActionKeep:
+			if r.Warning != "" {
+				ui.Task("warn", truncateName(r.Title, 30), ui.Warnc(r.Warning))
+			}
+			continue
 		case migrate.ActionCopy:
 			ui.Task("add", truncateName(r.Title, 30), ui.Muted("copied verbatim"))
 		case migrate.ActionReinstall:
 			ui.Task("move", truncateName(r.Title, 30),
 				ui.Muted("re-fetched "+orDash(r.TargetVersion))+ui.Faint("  "+r.Reason))
+		}
+		if r.Warning != "" {
+			ui.Hint(r.Warning)
 		}
 	}
 	ui.Blank()

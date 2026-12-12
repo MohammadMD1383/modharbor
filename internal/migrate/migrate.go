@@ -78,6 +78,15 @@ type Result struct {
 	MatchMethod string
 	// DryRun marks results computed without touching the filesystem.
 	DryRun bool
+	// Warning is a note about a result that is not a failure, such as a
+	// build held back because a newer one needs a newer loader.
+	Warning string
+
+	// sourceSHA1 is the hash of the jar being replaced, when known.
+	sourceSHA1 string
+	// cachedJar is a verified copy of the target jar fetched by the range
+	// check; materialize copies it instead of downloading again.
+	cachedJar string
 }
 
 // OK reports whether the result represents a successful (or benign) outcome.
@@ -259,6 +268,13 @@ func (e *Engine) Run(ctx context.Context, src, dst *instance.Info, opts Options)
 	}
 
 	if !opts.DryRun {
+		jars, err := os.MkdirTemp("", "modharbor-jars-*")
+		if err != nil {
+			return nil, err
+		}
+		defer os.RemoveAll(jars)
+		e.reconcileRanges(ctx, final, src, dst, opts, jars)
+		rep.Summarise()
 		if err := e.materialize(ctx, final, src.ModsDirOrDefault(), dst); err != nil {
 			return nil, err
 		}
@@ -378,6 +394,7 @@ func (e *Engine) decide(ctx context.Context, rr resolver.Result, dst *instance.I
 	}
 
 	out := Result{
+		sourceSHA1:    rr.Candidate.SHA1,
 		Title:         title,
 		ProjectID:     res.ProjectID,
 		SourceFile:    rr.Candidate.FileName,
@@ -665,11 +682,7 @@ func (e *Engine) materialize(ctx context.Context, results []Result, srcDir strin
 				// instance's mods directory.
 				err = copyFile(filepath.Join(srcDir, r.SourceFile), dest)
 			default:
-				if r.DownloadURL == "" {
-					err = fmt.Errorf("no download URL for %s", r.Title)
-					break
-				}
-				err = downloadTo(ctx, r.DownloadURL, dest, r.ExpectedSHA512, r.SHA1)
+				err = fetchResult(ctx, r, dest)
 			}
 			if err != nil {
 				mu.Lock()
@@ -689,10 +702,10 @@ func (e *Engine) materialize(ctx context.Context, results []Result, srcDir strin
 	// then is the old one removed. The old order removed first, so a failed
 	// download left the mod missing.
 	for _, r := range results {
-		if r.Action != ActionReplace || r.DownloadURL == "" {
+		if r.Action != ActionReplace || (r.DownloadURL == "" && r.cachedJar == "") {
 			continue
 		}
-		if err := downloadTo(ctx, r.DownloadURL, filepath.Join(modsDir, r.TargetFile), r.ExpectedSHA512, r.SHA1); err != nil {
+		if err := fetchResult(ctx, r, filepath.Join(modsDir, r.TargetFile)); err != nil {
 			return err
 		}
 		if r.SourceFile != "" && r.SourceFile != r.TargetFile {
@@ -727,6 +740,18 @@ func (e *Engine) materialize(ctx context.Context, results []Result, srcDir strin
 		}
 	}
 	return nil
+}
+
+// fetchResult puts r's target jar at dest, from the range check's verified
+// copy when there is one.
+func fetchResult(ctx context.Context, r Result, dest string) error {
+	if r.cachedJar != "" {
+		return copyFile(r.cachedJar, dest)
+	}
+	if r.DownloadURL == "" {
+		return fmt.Errorf("no download URL for %s", r.Title)
+	}
+	return downloadTo(ctx, r.DownloadURL, dest, r.ExpectedSHA512, r.SHA1)
 }
 
 func versionOf(m *modmeta.Meta) string {

@@ -29,7 +29,7 @@ still listed even when nothing upstream matches it, marked with a dim dot,
 because knowing what is installed matters more than knowing what it resolved
 to. Pass --offline to guarantee no network requests.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   modharbor list
   modharbor list 26.3-fabric-mod --all
 `),

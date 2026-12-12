@@ -14,6 +14,7 @@ import (
 
 	"github.com/MohammadMD1383/modharbor/internal/app"
 	"github.com/MohammadMD1383/modharbor/internal/config"
+	"github.com/MohammadMD1383/modharbor/internal/instance"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
 	"github.com/MohammadMD1383/modharbor/internal/version"
 	"github.com/spf13/cobra"
@@ -32,6 +33,7 @@ var (
 	flagOffline     bool
 	flagChannel     string
 	flagLoader      string
+	flagMCVersion   string
 )
 
 // Execute runs the CLI and returns a process exit code.
@@ -55,7 +57,8 @@ func Execute() int {
 	fmt.Fprintln(os.Stderr)
 
 	var me *missingInstanceError
-	if errors.As(err, &me) {
+	var nf *instance.NotFoundError
+	if errors.As(err, &me) || errors.As(err, &nf) {
 		fmt.Fprintf(os.Stderr, "  %s\n\n", ui.Muted("try: modharbor instances"))
 	}
 	return exitCodeFor(err)
@@ -147,6 +150,7 @@ Start here:
 	pf.BoolVarP(&flagVerbose, "verbose", "v", false, "report how each mod was resolved (stderr)")
 	pf.BoolVar(&flagOffline, "offline", false, "use cached data only; make no network requests")
 	pf.StringVar(&flagChannel, "channel", "", "release channel: release, beta or alpha")
+	pf.StringVar(&flagMCVersion, "mc-version", "", "Minecraft version to assume when the instance does not declare one (e.g. 1.21.1)")
 	pf.StringVar(&flagLoader, "loader", "", "mod loader to assume when the instance declares none (fabric, forge, neoforge, quilt)")
 
 	// Cobra's own --version flag needs a nicer presentation.

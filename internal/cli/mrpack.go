@@ -59,7 +59,7 @@ real sha1 and sha512. The result always reinstalls exactly what you have.
 By default the instance's config, resourcepack and shaderpack directories are
 packaged too, so the pack recreates a working game rather than just its mods.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   # Write ./packs/26.3-fabric-mod-26.3.mrpack
   modharbor export ./packs 26.3-fabric-mod
 
@@ -136,6 +136,7 @@ func newImportCmd() *cobra.Command {
 		yes         bool
 		dryRun      bool
 		noOverrides bool
+		force       bool
 	)
 
 	cmd := &cobra.Command{
@@ -152,7 +153,7 @@ The pack's overrides/ tree — configs, resource packs, shader packs — is copi
 to the instance root as a launcher would. Pass --no-overrides to install the
 mods and nothing else.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   modharbor import ./packs/26.3-fabric-mod-26.3.mrpack 26.3-fabric-mod
 
   # See what would be downloaded
@@ -175,6 +176,9 @@ mods and nothing else.
 			pack, err := mrpack.Load(args[0])
 			if err != nil {
 				return fail("%v", err)
+			}
+			if err := packFits(pack, inst); err != nil && !force {
+				return err
 			}
 			mods := pack.Mods()
 			overrides := pack.Overrides()
@@ -232,7 +236,35 @@ mods and nothing else.
 	f.BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
 	f.BoolVar(&dryRun, "dry-run", false, "list what would be installed without downloading")
 	f.BoolVar(&noOverrides, "no-overrides", false, "do not copy the pack's overrides directory")
+	f.BoolVar(&force, "force", false, "import even when the pack targets another Minecraft version or loader")
 	return cmd
+}
+
+// packLoaders maps the loader keys of a pack's dependency map to instance
+// types.
+var packLoaders = map[string]instance.Type{
+	"fabric-loader": instance.TypeFabric,
+	"quilt-loader":  instance.TypeQuilt,
+	"forge":         instance.TypeForge,
+	"neoforge":      instance.TypeNeoForge,
+}
+
+// packFits refuses a pack built for another Minecraft version or loader.
+// Importing one used to succeed silently and leave jars the game cannot
+// load; migrate is the command that picks builds for a different version.
+func packFits(pack *mrpack.Modpack, inst *instance.Info) error {
+	if mc := packMCVersion(pack); mc != "" && inst.MCVersion != "" && mc != inst.MCVersion {
+		return fmt.Errorf("this pack is for Minecraft %s but %s runs %s, so its mods would not load\n\n"+
+			"To move mods to another Minecraft version use `modharbor migrate`; pass --force to import anyway", mc, inst.ID, inst.MCVersion)
+	}
+	if inst.IsModded() {
+		for key := range pack.Dependencies {
+			if t, ok := packLoaders[key]; ok && !instance.CompatibleLoader(t, inst.Type) {
+				return fmt.Errorf("this pack needs %s but %s uses %s\n\npass --force to import anyway", key, inst.ID, loaderLabel(inst.Type))
+			}
+		}
+	}
+	return nil
 }
 
 // overrideDirs are the instance directories a launcher copies verbatim when
@@ -400,7 +432,7 @@ func renderImportPlan(inst *instance.Info, pack *mrpack.Modpack, path string, mo
 	} else {
 		p.Linef("%s  %s", ui.PadLeft("0", 4), ui.Faint("overrides skipped (--no-overrides)"))
 	}
-	p.Linef("%s  %s", ui.PadLeft(orDash(packMCVersion(pack)), 4), ui.Faint("minecraft version"))
+	p.Linef("%s  %s", ui.PadLeft("", 4), ui.Faint("for Minecraft "+orDash(packMCVersion(pack))))
 	p.Render()
 	ui.Blank()
 

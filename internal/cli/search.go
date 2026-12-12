@@ -26,7 +26,7 @@ Search the Modrinth catalogue.
 Filters for the current instance's Minecraft version and loader are applied by
 default when an instance is in scope, so results are installable as-is.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   modharbor search performance
   modharbor search hud --instance 26.3-fabric-mod
   modharbor search shaders --loader fabric --sort downloads
@@ -47,11 +47,13 @@ default when an instance is in scope, so results are installable as-is.
 			}
 			switch sortBy {
 			case "downloads", "download":
-				opts.Sorts = []string{"downloads"}
+				opts.Index = "downloads"
 			case "follows", "popularity":
-				opts.Sorts = []string{"follows"}
-			case "newest", "updated":
-				opts.Sorts = []string{"updated"}
+				opts.Index = "follows"
+			case "newest":
+				opts.Index = "newest"
+			case "updated":
+				opts.Index = "updated"
 			case "", "relevance":
 				// API default.
 			default:
@@ -96,19 +98,22 @@ default when an instance is in scope, so results are installable as-is.
 			// and produced a column of meaningless single characters. The title
 			// identifies a project well enough, and `modharbor info` prints the
 			// slug when it is actually needed.
-			tab := ui.NewTable("PROJECT", "DESCRIPTION", "DL", "★")
-			tab.Align(2, ui.AlignRight)
+			// The slug is shown in full because it is what `add` and
+			// `info` take; the hint below tells the user to use it.
+			tab := ui.NewTable("PROJECT", "SLUG", "DESCRIPTION", "DL", "★")
 			tab.Align(3, ui.AlignRight)
+			tab.Align(4, ui.AlignRight)
 
 			for _, h := range res.Hits {
 				tab.Row(
-					ui.Pad(h.Title, 22),
-					ui.Muted(ui.Truncate(h.Description, 52)),
+					ui.Truncate(h.Title, 24),
+					h.Slug,
+					ui.Muted(ui.Truncate(h.Description, 44)),
 					compactCount(h.Downloads),
 					compactCount(h.Follows),
 				)
 			}
-			tab.Footer(fmt.Sprint(res.TotalHits), "results", "", "")
+			tab.Footer(fmt.Sprint(res.TotalHits), "results", "", "", "")
 			tab.Render()
 			ui.Hint("install with `modharbor add <slug>`")
 			ui.Blank()
@@ -118,7 +123,7 @@ default when an instance is in scope, so results are installable as-is.
 
 	f := cmd.Flags()
 	f.IntVarP(&limit, "limit", "n", 20, "maximum results")
-	f.StringVarP(&sortBy, "sort", "s", "relevance", "sort: relevance, downloads, follows, newest")
+	f.StringVarP(&sortBy, "sort", "s", "relevance", "sort: relevance, downloads, follows, newest, updated")
 	f.StringVar(&category, "category", "", "filter by category, e.g. optimization or hud")
 	return cmd
 }

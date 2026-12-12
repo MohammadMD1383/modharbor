@@ -632,9 +632,8 @@ func (c *Client) Search(ctx context.Context, query string, opts SearchOptions) (
 		b, _ := json.Marshal(facets)
 		q.Set("facets", string(b))
 	}
-	if len(opts.Sorts) > 0 {
-		b, _ := json.Marshal(opts.Sorts)
-		q.Set("index", string(b))
+	if opts.Index != "" {
+		q.Set("index", opts.Index)
 	}
 
 	var out SearchResponse
@@ -651,26 +650,34 @@ type SearchOptions struct {
 	GameVersion string
 	Loader      string
 	Categories  []string
-	Sorts       []string
+	// Index is the sort order: relevance (default), downloads, follows,
+	// newest or updated.
+	Index string
 	// ProjectIDs restricts results to a known set.
 	ProjectIDs []string
 }
 
-func buildFacets(opts SearchOptions) []string {
-	var facets []string
-	add := func(f string) { facets = append(facets, "[["+f+"]]") }
+// buildFacets renders the filters in Modrinth's facet syntax: a list of
+// groups that are ANDed together, each group a list of "key:value" strings
+// that are ORed. Earlier code sent JSON objects inside strings, which the API
+// rejected with "400 deserializing JSON data" on every filtered search.
+func buildFacets(opts SearchOptions) [][]string {
+	facets := [][]string{{"project_type:mod"}}
 	if opts.GameVersion != "" {
-		add(fmt.Sprintf(`{"versions":%q}`, opts.GameVersion))
+		facets = append(facets, []string{"versions:" + opts.GameVersion})
 	}
 	if opts.Loader != "" {
-		add(fmt.Sprintf(`{"categories":%q}`, opts.Loader))
+		facets = append(facets, []string{"categories:" + opts.Loader})
 	}
 	for _, c := range opts.Categories {
-		add(fmt.Sprintf(`{"categories":%q}`, c))
+		facets = append(facets, []string{"categories:" + c})
 	}
 	if len(opts.ProjectIDs) > 0 {
-		ids, _ := json.Marshal(opts.ProjectIDs)
-		facets = append(facets, `{"project_ids":`+string(ids)+`}`)
+		group := make([]string, 0, len(opts.ProjectIDs))
+		for _, id := range opts.ProjectIDs {
+			group = append(group, "project_id:"+id)
+		}
+		facets = append(facets, group)
 	}
 	return facets
 }

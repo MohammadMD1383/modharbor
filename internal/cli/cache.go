@@ -125,8 +125,9 @@ func cacheSubCmd(name, short string, run func(a *app.App, path string) error) *c
 		},
 	}
 	if strings.Contains(name, " ") {
-		arg := strings.Fields(name)[1]
-		c.Use = arg
+		// Use stays "forget <sha1>": cobra takes the first word as the
+		// command name, and setting Use to the argument alone registered a
+		// command literally called "<sha1>" that nobody could invoke.
 		c.Args = cobra.ExactArgs(1)
 		c.RunE = func(cmd *cobra.Command, args []string) error {
 			a, err := bootstrap()

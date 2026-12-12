@@ -33,7 +33,7 @@ can be tracked.
 Manual links are authoritative: they are never overwritten by automatic
 identification, and they survive cache expiry.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   modharbor link more-tools sodium
   modharbor link ipn libipn 26.3-fabric-mod
 `),
@@ -43,14 +43,10 @@ identification, and they survive cache expiry.
 			if err != nil {
 				return fail("%v", err)
 			}
-			// `link <mod> <project>` uses the default instance;
-			// `link <instance> <mod> <project>` names one explicitly.
-			var instRef, modRef, projectRef string
-			if len(args) == 3 {
-				instRef, modRef, projectRef = args[0], args[1], args[2]
-			} else {
-				instRef, modRef, projectRef = flagInstance, args[0], args[1]
-			}
+			// The usage line promises "link <mod> <project> [instance]", but
+			// three arguments used to be read as <instance> <mod> <project>.
+			instRef, rest := splitInstanceArg(args, 2, instanceIDs(a))
+			modRef, projectRef := rest[0], rest[1]
 			inst, err := resolveInstance(a, []string{instRef})
 			if err != nil {
 				return err
@@ -119,10 +115,8 @@ func newUnlinkCmd() *cobra.Command {
 			if err != nil {
 				return fail("%v", err)
 			}
-			instRef, modRef := flagInstance, args[0]
-			if len(args) == 2 {
-				instRef, modRef = args[0], args[1]
-			}
+			instRef, rest := splitInstanceArg(args, 1, instanceIDs(a))
+			modRef := rest[0]
 			inst, err := resolveInstance(a, []string{instRef})
 			if err != nil {
 				return err

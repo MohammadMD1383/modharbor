@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
+	"regexp"
 	"strings"
 
 	"github.com/MohammadMD1383/modharbor/internal/app"
@@ -38,7 +38,7 @@ installed too; pass --no-deps to install only the projects you named.
 Only builds matching the instance's Minecraft version and loader are
 considered, and only release builds unless --channel beta or alpha is given.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   modharbor add sodium
   modharbor add sodium zoomify --yes
   modharbor add sodium --instance 26.3-fabric-mod
@@ -60,6 +60,9 @@ considered, and only release builds unless --channel beta or alpha is given.
 			}
 			inst, err := resolveInstance(a, []string{instRef})
 			if err != nil {
+				return err
+			}
+			if err := requireMCVersion(inst); err != nil {
 				return err
 			}
 
@@ -84,12 +87,19 @@ considered, and only release builds unless --channel beta or alpha is given.
 
 			ui.Heading("Install", inst.Label())
 			ui.Blank()
+			w := 0
+			for _, f := range installed {
+				w = max(w, ui.VisibleWidth(f.version))
+			}
 			for _, f := range installed {
 				state := "add"
 				if dryRun {
 					state = "busy"
 				}
-				ui.Task(state, truncateName(f.name, 30), ui.OK(f.version)+ui.Faint("  "+f.filename))
+				ui.Task(state, truncateName(f.name, 30), ui.OK(ui.Pad(f.version, w))+ui.Faint("  "+f.filename))
+				if f.note != "" {
+					ui.Hint(f.note)
+				}
 			}
 			for _, s := range skipped {
 				ui.Task("skip", truncateName(s, 30), ui.Warnc("already installed"))
@@ -133,6 +143,8 @@ type installedMod struct {
 	// dryRun marks a mod that was planned but deliberately not downloaded,
 	// so the summary can say "would install" instead of claiming it happened.
 	dryRun bool
+	// note explains a build chosen over a newer one.
+	note string
 }
 
 // installedModJSON is the wire contract for one entry of `add --json`.
@@ -204,14 +216,13 @@ func positionalInstance(args []string, isInstance func(string) bool) (instRef st
 
 // instanceIDs returns a matcher for the instance ids that exist under the
 // configured Minecraft directory.
+//
+// It accepts the same short forms as every other command's [instance]
+// argument (a unique prefix or fragment such as "1.21.1"); only exact ids
+// used to count, so "add sodium 1.21.1" treated "1.21.1" as a project.
 func instanceIDs(a *app.App) func(string) bool {
-	ids := map[string]bool{}
-	if insts, err := a.Instances(); err == nil {
-		for _, in := range insts {
-			ids[strings.ToLower(in.ID)] = true
-		}
-	}
-	return func(s string) bool { return ids[strings.ToLower(s)] }
+	root := a.MinecraftDir()
+	return func(s string) bool { return instance.Matches(root, s) }
 }
 
 // ─── remove ─────────────────────────────────────────────────────────────────
@@ -240,7 +251,7 @@ Removed jars are moved to mods/.modharbor-backup/removed/ so they can be put
 back; pass --purge to delete them instead. Without a terminal to confirm on,
 --yes is required.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   modharbor remove sodium
   modharbor remove sodium zoomify --dry-run
   modharbor remove sodium-fabric-0.8.9+mc26.1.1.jar --yes
@@ -431,9 +442,22 @@ func newInfoCmd() *cobra.Command {
 
 			gv := recentGameVersions(p.GameVersions)
 			if len(gv) > 0 {
-				ui.Note("supports: %s", ui.Muted(strings.Join(gv, ", ")))
-				ui.Blank()
+				more := ""
+				if n := countReleases(p.GameVersions) - len(gv); n > 0 {
+					more = fmt.Sprintf(" (and %d older)", n)
+				}
+				ui.Note("supports Minecraft %s%s", ui.Muted(strings.Join(gv, ", ")), more)
 			}
+			// With an instance in scope, answer the question the user is
+			// usually asking: does it run on mine?
+			if inst, err := resolveInstance(a, nil); err == nil && inst.MCVersion != "" {
+				if containsString(p.GameVersions, inst.MCVersion) {
+					ui.Note("%s: builds exist for MC %s", inst.ID, inst.MCVersion)
+				} else {
+					ui.Warn("%s: no build for MC %s", inst.ID, inst.MCVersion)
+				}
+			}
+			ui.Blank()
 			ui.Hint("install with `modharbor add %s`", p.Slug)
 			ui.Blank()
 			return nil
@@ -443,17 +467,42 @@ func newInfoCmd() *cobra.Command {
 
 // recentGameVersions returns the newest few Minecraft versions from the tail
 // of Modrinth's chronological list.
+//
+// Only releases are listed: snapshots and release candidates crowded out the
+// versions people actually play ("26.2-rc-2, 26.3-rc-1, ...").
 func recentGameVersions(all []string) []string {
-	if len(all) == 0 {
-		return nil
+	var rel []string
+	for _, v := range all {
+		if releaseRe.MatchString(v) {
+			rel = append(rel, v)
+		}
 	}
-	n := 6
-	if len(all) < n {
-		n = len(all)
+	n := 8
+	if len(rel) < n {
+		n = len(rel)
 	}
-	out := append([]string(nil), all[len(all)-n:]...)
-	sort.Strings(out)
-	return out
+	return append([]string(nil), rel[len(rel)-n:]...)
+}
+
+var releaseRe = regexp.MustCompile(`^\d+\.\d+(?:\.\d+)?$`)
+
+func countReleases(all []string) int {
+	n := 0
+	for _, v := range all {
+		if releaseRe.MatchString(v) {
+			n++
+		}
+	}
+	return n
+}
+
+func containsString(list []string, want string) bool {
+	for _, s := range list {
+		if s == want {
+			return true
+		}
+	}
+	return false
 }
 
 // projectKey extracts a project id or slug from a user-supplied argument,

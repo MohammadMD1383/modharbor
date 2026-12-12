@@ -16,10 +16,12 @@ package instance
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -98,6 +100,12 @@ func (i *Info) ModsDirOrDefault() string {
 		return i.ModsDir
 	}
 	return filepath.Join(i.Path, "mods")
+}
+
+// CompatibleLoader reports whether mods built for loader pack run on an
+// instance of type inst. Quilt loads Fabric mods; nothing else crosses over.
+func CompatibleLoader(pack, inst Type) bool {
+	return pack == inst || (pack == TypeFabric && inst == TypeQuilt)
 }
 
 // IsModded reports whether the instance has any loader.
@@ -189,6 +197,14 @@ func Discover(root string) ([]*Info, error) {
 	}
 
 	var out []*Info
+	// The shared game directory counts once it holds mods: that is where the
+	// official launcher and TLauncher put them unless a profile sets its own
+	// game directory.
+	if abs, err := filepath.Abs(root); err == nil {
+		if inst, ok := loadGameDir(abs); ok && inst.ModCount > 0 {
+			out = append(out, inst)
+		}
+	}
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
@@ -268,6 +284,9 @@ func Load(dir string) (*Info, error) {
 	}
 	jsonPath, err := findVersionJSON(abs)
 	if err != nil {
+		if inst, ok := loadGameDir(abs); ok {
+			return inst, nil
+		}
 		return nil, &os.PathError{Op: "load instance", Path: dir, Err: err}
 	}
 
@@ -336,6 +355,19 @@ func Load(dir string) (*Info, error) {
 	inst.MCVersion = mcVersionFromArgs(&vj)
 	if inst.MCVersion == "" {
 		inst.MCVersion = mcVersionFromSidecars(abs)
+	}
+	// Loader installers (the official Fabric/Quilt/Forge installers, and
+	// TLauncher's own builds) name the version "fabric-loader-0.16.10-1.21.1"
+	// and record the game version in a library or in inheritsFrom, so those
+	// are checked before guessing from the id.
+	if inst.MCVersion == "" {
+		inst.MCVersion = mcVersionFromLibraries(&vj)
+	}
+	if inst.MCVersion == "" && isMCRelease(vj.InheritsFrom) {
+		inst.MCVersion = vj.InheritsFrom
+	}
+	if inst.MCVersion == "" {
+		inst.MCVersion = mcVersionFromLoaderID(inst.ID)
 	}
 	if inst.MCVersion == "" {
 		inst.MCVersion = mcVersionFromID(inst.ID)
@@ -431,6 +463,71 @@ func mcVersionFromID(id string) string {
 	return ""
 }
 
+var mcReleaseRe = regexp.MustCompile(`^\d+\.\d+(?:\.\d+)?$`)
+
+// isMCRelease reports whether s looks like a Minecraft release id such as
+// "1.21.1" or "26.1", as opposed to a loader version id.
+func isMCRelease(s string) bool { return mcReleaseRe.MatchString(strings.TrimSpace(s)) }
+
+// mcVersionFromLibraries reads the game version out of the libraries a loader
+// installer adds: Fabric's intermediary and Quilt's hashed mappings are
+// versioned by the game version, and Forge's artifact is "<mc>-<forge>".
+func mcVersionFromLibraries(vj *versionJSON) string {
+	for _, l := range vj.Libraries {
+		ln, ok := parseLibrary(l.Name)
+		if !ok {
+			continue
+		}
+		switch {
+		case ln.Group == "net.fabricmc" && ln.Artifact == "intermediary",
+			ln.Group == "org.quiltmc" && ln.Artifact == "hashed":
+			if isMCRelease(ln.Version) {
+				return ln.Version
+			}
+		case ln.Group == "net.minecraftforge" && ln.Artifact == "forge":
+			if mc, _, ok := strings.Cut(ln.Version, "-"); ok && isMCRelease(mc) {
+				return mc
+			}
+		case strings.Contains(ln.Group, "neoforged") && ln.Artifact == "neoforge":
+			if mc := mcVersionFromNeoForge(ln.Version); mc != "" {
+				return mc
+			}
+		}
+	}
+	return ""
+}
+
+// mcVersionFromNeoForge maps a NeoForge version to its game version. Before
+// Minecraft 26.1 NeoForge versions were "<minor>.<patch>.<build>" for game
+// version 1.<minor>.<patch> (21.1.77 is for 1.21.1, 21.0.x for 1.21).
+func mcVersionFromNeoForge(v string) string {
+	parts := strings.Split(v, ".")
+	if len(parts) < 3 {
+		return ""
+	}
+	minor, err1 := strconv.Atoi(parts[0])
+	patch, err2 := strconv.Atoi(parts[1])
+	if err1 != nil || err2 != nil || minor < 20 || minor >= 26 {
+		return ""
+	}
+	if patch == 0 {
+		return fmt.Sprintf("1.%d", minor)
+	}
+	return fmt.Sprintf("1.%d.%d", minor, patch)
+}
+
+var loaderIDRe = regexp.MustCompile(`(?i)^(?:fabric|quilt)-loader-[^-]+-(\d+\.\d+(?:\.\d+)?)$`)
+
+// mcVersionFromLoaderID handles the ids the Fabric and Quilt installers
+// write, "fabric-loader-<loader>-<mc>", whose leading number is the loader
+// version rather than the game version.
+func mcVersionFromLoaderID(id string) string {
+	if m := loaderIDRe.FindStringSubmatch(strings.TrimSpace(id)); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
 // countMods counts jar files in the mods directory.
 func countMods(modsDir string) int {
 	entries, err := os.ReadDir(modsDir)
@@ -510,7 +607,7 @@ func Resolve(root, ref string) (*Info, error) {
 		if len(instances) == 1 {
 			return instances[0], nil
 		}
-		return nil, fmtMulti(instances)
+		return nil, fmtMulti(ref, instances)
 	}
 
 	// Exact id match.
@@ -519,27 +616,52 @@ func Resolve(root, ref string) (*Info, error) {
 			return i, nil
 		}
 	}
-	// Prefix match, then contains match.
-	for _, i := range instances {
-		if strings.HasPrefix(strings.ToLower(i.ID), strings.ToLower(ref)) {
-			return i, nil
+	// Prefix match, then contains match. Either must be unique: picking the
+	// first of several matches silently ran commands against the wrong
+	// instance ("1.21" matched both 1.21.1 and 1.21.4).
+	lower := strings.ToLower(ref)
+	for _, match := range []func(id string) bool{
+		func(id string) bool { return strings.HasPrefix(id, lower) },
+		func(id string) bool { return strings.Contains(id, lower) },
+	} {
+		var hits []*Info
+		for _, i := range instances {
+			if match(strings.ToLower(i.ID)) {
+				hits = append(hits, i)
+			}
+		}
+		switch {
+		case len(hits) == 1:
+			return hits[0], nil
+		case len(hits) > 1:
+			return nil, fmtMulti(ref, hits)
 		}
 	}
-	for _, i := range instances {
-		if strings.Contains(strings.ToLower(i.ID), strings.ToLower(ref)) {
-			return i, nil
-		}
-	}
-	return nil, &os.PathError{Op: "resolve instance", Path: ref, Err: os.ErrNotExist}
+	return nil, &NotFoundError{Ref: ref}
 }
 
-func fmtMulti(instances []*Info) error {
+// Matches reports whether ref names exactly one of the instances under root,
+// using the same rules as Resolve.
+func Matches(root, ref string) bool {
+	_, err := Resolve(root, ref)
+	return err == nil
+}
+
+// NotFoundError reports an instance reference that matches nothing.
+type NotFoundError struct{ Ref string }
+
+func (e *NotFoundError) Error() string { return fmt.Sprintf("no instance matches %q", e.Ref) }
+
+// Unwrap keeps errors.Is(err, os.ErrNotExist) working for callers.
+func (e *NotFoundError) Unwrap() error { return os.ErrNotExist }
+
+func fmtMulti(ref string, instances []*Info) error {
 	var b strings.Builder
-	b.WriteString("multiple instances found, specify one of:")
+	fmt.Fprintf(&b, "%q matches more than one instance; specify one of:", ref)
 	for _, i := range instances {
-		b.WriteString("\n  " + i.ID)
+		b.WriteString("\n      " + i.ID)
 	}
-	return &os.PathError{Op: "resolve", Path: "current", Err: errMulti{msg: b.String()}}
+	return errMulti{msg: b.String()}
 }
 
 type errMulti struct{ msg string }

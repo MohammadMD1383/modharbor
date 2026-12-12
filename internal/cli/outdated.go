@@ -36,7 +36,7 @@ instance's Minecraft version and loader.
 Only versions compatible with your exact Minecraft release are considered, so a
 "newer" build that does not yet support 26.3 will not be suggested.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   modharbor outdated
   modharbor outdated 26.3-fabric-mod --channel beta
   modharbor outdated --include sodium --include zoomify
@@ -49,6 +49,9 @@ Only versions compatible with your exact Minecraft release are considered, so a
 			}
 			inst, err := resolveInstance(a, args)
 			if err != nil {
+				return err
+			}
+			if err := requireMCVersion(inst); err != nil {
 				return err
 			}
 
@@ -91,6 +94,9 @@ type updatePlan struct {
 	unmatched int
 	// skipReasons explains, per mod, why no compatible build was offered.
 	skipReasons []finding
+	// applying is set when update renders the table right before installing,
+	// where "run modharbor update" would be a confusing hint.
+	applying bool
 }
 
 type updateEntry struct {
@@ -227,8 +233,10 @@ func renderOutdated(inst *instance.Info, plan *updatePlan) {
 		ui.Note("%d mod(s) were skipped because they have no upstream match", plan.unmatched)
 		ui.Blank()
 	}
-	ui.Hint("run `modharbor update` to install these")
-	ui.Blank()
+	if !plan.applying {
+		ui.Hint("run `modharbor update` to install these")
+		ui.Blank()
+	}
 }
 
 func toUpdateEntries(results []migrate.Result) []updateEntry {

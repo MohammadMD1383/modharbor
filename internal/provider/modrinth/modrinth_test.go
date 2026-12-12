@@ -3,6 +3,7 @@ package modrinth
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -171,13 +172,18 @@ func TestVersionsBatching(t *testing.T) {
 }
 
 func TestSearchBuildsFacets(t *testing.T) {
-	var facets []string
+	var facets [][]string
+	var index string
 	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		_ = json.Unmarshal([]byte(r.URL.Query().Get("facets")), &facets)
+		index = r.URL.Query().Get("index")
+		if err := json.Unmarshal([]byte(r.URL.Query().Get("facets")), &facets); err != nil {
+			t.Errorf("facets are not a list of string lists: %v", err)
+		}
 		writeJSON(t, w, SearchResponse{Hits: []Hit{{ProjectID: "sodium", Slug: "sodium"}}, TotalHits: 1})
 	})
 	res, err := c.Search(context.Background(), "sodium", SearchOptions{
 		Limit: 10, GameVersion: "26.3", Loader: "fabric",
+		Categories: []string{"optimization"}, Index: "downloads",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -185,8 +191,12 @@ func TestSearchBuildsFacets(t *testing.T) {
 	if len(res.Hits) != 1 || res.Hits[0].Slug != "sodium" {
 		t.Errorf("unexpected hits %+v", res.Hits)
 	}
-	if len(facets) < 2 {
-		t.Errorf("expected version and loader facets, got %v", facets)
+	want := [][]string{{"project_type:mod"}, {"versions:26.3"}, {"categories:fabric"}, {"categories:optimization"}}
+	if fmt.Sprint(facets) != fmt.Sprint(want) {
+		t.Errorf("facets = %v, want %v", facets, want)
+	}
+	if index != "downloads" {
+		t.Errorf("index = %q, want downloads", index)
 	}
 }
 

@@ -24,7 +24,7 @@ List the dependencies declared by every installed mod, and which are satisfied.
 This reads each jar's own metadata (fabric.mod.json, quilt.mod.json or
 mods.toml), so it works offline and needs no network lookup.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   modharbor deps
   modharbor deps --missing
 `),

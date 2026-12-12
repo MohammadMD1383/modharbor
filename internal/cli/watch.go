@@ -66,7 +66,7 @@ so the output is familiar.
 Polling needs the network, so watch refuses to run with --offline. Press Ctrl-C
 to stop; a terminal hangup ends it just as cleanly.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   modharbor watch
   modharbor watch 26.3-fabric-mod --every 15m
   modharbor watch --every 2h --channel beta
@@ -90,6 +90,9 @@ to stop; a terminal hangup ends it just as cleanly.
 			}
 			inst, err := resolveInstance(a, args)
 			if err != nil {
+				return err
+			}
+			if err := requireMCVersion(inst); err != nil {
 				return err
 			}
 

@@ -79,7 +79,7 @@ or the same mod id, such as the newer Lithium an update installed) are moved
 into a fresh snapshot before anything is put back. Every other mod stays where
 it is.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   # See what can be restored
   modharbor rollback --list
 

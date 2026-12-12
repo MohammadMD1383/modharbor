@@ -24,6 +24,8 @@ func isolate(t *testing.T) string {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("MODHARBOR_MINECRAFT_DIR", "")
+	// Windows runners set APPDATA; clear it so only the fake home counts.
+	t.Setenv("APPDATA", "")
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "cache"))

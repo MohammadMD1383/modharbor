@@ -71,7 +71,7 @@ mod id and display name instead.
 
 Results are cached, so later commands are fast. Use --force to re-resolve.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   modharbor scan 26.2-fabric-mod
   modharbor scan --all
   modharbor scan --json | jq '.mods[] | select(.confidence < 0.8)'

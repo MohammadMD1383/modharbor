@@ -10,6 +10,7 @@ import (
 
 	"github.com/MohammadMD1383/modharbor/internal/app"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
+	"github.com/MohammadMD1383/modharbor/internal/migrate"
 	"github.com/MohammadMD1383/modharbor/internal/modmeta"
 	"github.com/MohammadMD1383/modharbor/internal/provider/modrinth"
 )
@@ -48,6 +49,7 @@ func installProjects(ctx context.Context, a *app.App, inst *instance.Info, proje
 		seen      = map[string]bool{}
 		queue     = projects
 		backupDir string
+		scratch   string
 	)
 
 	for len(queue) > 0 {
@@ -73,18 +75,58 @@ func installProjects(ctx context.Context, a *app.App, inst *instance.Info, proje
 			continue
 		}
 
-		ver, reason := bestCompatible(ctx, cli, proj.ID, inst.MCVersion, loader, channel)
-		if ver == nil {
+		candidates, reason := compatibleBuilds(ctx, cli, proj.ID, inst.MCVersion, loader, channel)
+		if len(candidates) == 0 {
 			return nil, nil, fmt.Errorf("%s: %s", proj.Title, reason)
 		}
-		file, ok := ver.PrimaryFile()
-		if !ok {
-			return nil, nil, fmt.Errorf("%s: version %s has no jar", proj.Title, ver.VersionNumber)
-		}
-
+		ver := &candidates[0]
+		file, _ := ver.PrimaryFile()
 		url, err := cli.CDNURL(ctx, file)
 		if err != nil {
 			url = file.URL
+		}
+
+		// The newest build can declare a loader range the instance does not
+		// meet (Fabric Language Kotlin 1.14 needs Fabric Loader 0.19.5), and
+		// installing it leaves a game that refuses to start. The jar is
+		// fetched to a scratch directory and checked first; older builds are
+		// tried until one fits. A dry run downloads nothing and shows the
+		// newest build.
+		var staged, note string
+		if !dryRun {
+			if scratch == "" {
+				if scratch, err = os.MkdirTemp("", "modharbor-add-*"); err != nil {
+					return nil, nil, err
+				}
+				defer os.RemoveAll(scratch)
+			}
+			var problem string
+			for k := 0; k < len(candidates) && k < 8; k++ {
+				v := &candidates[k]
+				f, _ := v.PrimaryFile()
+				u, err := cli.CDNURL(ctx, f)
+				if err != nil {
+					u = f.URL
+				}
+				path := filepath.Join(scratch, f.Filename)
+				if err := downloadInto(ctx, u, path, f.SHA512(), newTransfer(proj.Title, f.Size)); err != nil {
+					return nil, nil, fmt.Errorf("downloading %s: %w", proj.Title, err)
+				}
+				if p := migrate.LoaderProblem(path, inst); p != "" {
+					if problem == "" {
+						problem = p
+					}
+					continue
+				}
+				ver, file, url, staged = v, f, u, path
+				if k > 0 {
+					note = "newer builds need " + problem
+				}
+				break
+			}
+			if staged == "" {
+				return nil, nil, fmt.Errorf("%s: every recent build needs %s; install a newer loader first", proj.Title, problem)
+			}
 		}
 		verbosef("selected %s %s for MC %s / %s (%s from %s)",
 			proj.Title, ver.VersionNumber, inst.MCVersion, loader,
@@ -99,6 +141,7 @@ func installProjects(ctx context.Context, a *app.App, inst *instance.Info, proje
 			url:      url,
 			size:     file.Size,
 			dryRun:   dryRun,
+			note:     note,
 		}
 
 		// A dry run resolves exactly as far as it otherwise would — that needs
@@ -117,9 +160,8 @@ func installProjects(ctx context.Context, a *app.App, inst *instance.Info, proje
 					return nil, nil, fmt.Errorf("backing up %s: %w", file.Filename, err)
 				}
 			}
-			if err := downloadInto(ctx, url, filepath.Join(modsDir, file.Filename),
-				file.SHA512(), newTransfer(proj.Title, file.Size)); err != nil {
-				return nil, nil, fmt.Errorf("downloading %s: %w", proj.Title, err)
+			if err := copyFileTo(staged, filepath.Join(modsDir, file.Filename)); err != nil {
+				return nil, nil, fmt.Errorf("installing %s: %w", proj.Title, err)
 			}
 			verbosef("verified %s sha1=%s sha512=%s", file.Filename,
 				shortDigest(file.SHA1()), shortDigest(file.SHA512()))
@@ -207,8 +249,8 @@ func resolveProject(ctx context.Context, cli *modrinth.Client, ref string) (*mod
 	return cli.Project(ctx, res.Hits[0].ProjectID)
 }
 
-// bestCompatible finds the newest version matching the target environment.
-func bestCompatible(ctx context.Context, cli *modrinth.Client, projectID, mcVersion, loader string, channel modrinth.Channel) (*modrinth.Version, string) {
+// compatibleBuilds lists the builds matching the target environment, best first.
+func compatibleBuilds(ctx context.Context, cli *modrinth.Client, projectID, mcVersion, loader string, channel modrinth.Channel) ([]modrinth.Version, string) {
 	opts := modrinth.VersionListOptions{
 		Channel: channel,
 		Loaders: []string{loader},
@@ -247,12 +289,16 @@ func bestCompatible(ctx context.Context, cli *modrinth.Client, projectID, mcVers
 	sorted := append([]modrinth.Version(nil), allowed...)
 	sortVersionsByPreference(sorted, channel)
 
-	for i := range sorted {
-		if _, ok := sorted[i].PrimaryFile(); ok {
-			return &sorted[i], ""
+	out := sorted[:0]
+	for _, v := range sorted {
+		if _, ok := v.PrimaryFile(); ok {
+			out = append(out, v)
 		}
 	}
-	return nil, "no version with a downloadable jar"
+	if len(out) == 0 {
+		return nil, "no version with a downloadable jar"
+	}
+	return out, ""
 }
 
 // downloadInto fetches a file into the instance's mods directory, verifying

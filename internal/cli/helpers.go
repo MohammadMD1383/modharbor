@@ -90,10 +90,55 @@ func resolveInstance(a *app.App, args []string) (*instance.Info, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := applyLoaderOverride(inst); err != nil {
+	if err := applyOverrides(inst); err != nil {
 		return nil, err
 	}
 	return inst, nil
+}
+
+// applyOverrides applies --loader and --mc-version to a resolved instance.
+func applyOverrides(inst *instance.Info) error {
+	if err := applyLoaderOverride(inst); err != nil {
+		return err
+	}
+	if v := strings.TrimSpace(flagMCVersion); v != "" && inst != nil && inst.MCVersion != v {
+		verbosef("minecraft override: assuming %s (detected %s)", v, orDash(inst.MCVersion))
+		inst.MCVersion = v
+	}
+	return nil
+}
+
+// examples tidies a cobra Example block. strings.TrimSpace used to strip the
+// first line's indent, so help output and the generated reference showed the
+// first example flush left and the rest indented.
+func examples(s string) string {
+	return strings.TrimRight(strings.TrimLeft(s, "\n"), " \t\n")
+}
+
+// splitInstanceArg separates an optional [instance] argument from n required
+// ones. The instance is documented as the last argument; an instance given
+// first is still accepted because that is what earlier versions parsed.
+func splitInstanceArg(args []string, n int, isInstance func(string) bool) (instRef string, rest []string) {
+	if len(args) <= n {
+		return flagInstance, args
+	}
+	last, first := args[len(args)-1], args[0]
+	if !isInstance(last) && isInstance(first) {
+		return first, args[1:]
+	}
+	return last, args[:len(args)-1]
+}
+
+// requireMCVersion refuses to pick builds for an instance whose Minecraft
+// version is unknown. Without it every query would drop the game-version
+// filter and offer the newest build for any Minecraft release, which then
+// crashes the game.
+func requireMCVersion(inst *instance.Info) error {
+	if inst == nil || inst.MCVersion != "" {
+		return nil
+	}
+	return fmt.Errorf("cannot tell which Minecraft version %s runs, so no compatible build can be chosen\n\n"+
+		"Say it explicitly, for example: --mc-version 1.21.1", inst.ID)
 }
 
 // checkMinecraftDir explains a missing Minecraft folder instead of surfacing

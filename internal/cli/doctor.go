@@ -82,7 +82,7 @@ start with mods:
 With --fix, modharbor removes duplicate jars (keeping the newest) into a backup
 directory rather than deleting them outright.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   modharbor doctor
   modharbor doctor 26.3-fabric-mod
   modharbor doctor --fix
@@ -251,11 +251,18 @@ func diagnose(ctx context.Context, a *app.App, inst *instance.Info, rows []Scann
 		if len(wrong) > 0 {
 			sort.Strings(wrong)
 			sort.Strings(wrongIDs)
+			fix := "run `modharbor update`, or install the version it asks for"
+			if loaderDepIDs[strings.ToLower(wrongIDs[0])] {
+				// No mod update can fix an old loader; the loader installer can,
+				// and update can pick a build that accepts the current one.
+				fix = "install a newer loader (re-run the Fabric/Quilt/Forge/NeoForge installer), " +
+					"or run `modharbor update` to pick a build that works with this one"
+			}
 			out = append(out, finding{
 				severity: sevError,
 				title:    fmt.Sprintf("%s needs a different version of %s", r.Title, strings.Join(wrongIDs, ", ")),
 				detail:   strings.Join(wrong, ", "),
-				fix:      "run `modharbor update`, or install the version it asks for",
+				fix:      fix,
 			})
 		}
 	}
@@ -373,6 +380,9 @@ func applyFixes(ctx context.Context, a *app.App, inst *instance.Info) (int, erro
 	return moved, nil
 }
 
+// loaderDepIDs are the ids mods use to depend on a loader.
+var loaderDepIDs = map[string]bool{"fabricloader": true, "quilt_loader": true, "forge": true, "neoforge": true}
+
 // declaredMCVersion extracts the Minecraft version a mod declares in its own
 // metadata ("depends": {"minecraft": "~26.2"}).
 //
@@ -478,9 +488,9 @@ func modTime(path string) (t time.Time) {
 
 func renderDoctor(inst *instance.Info, findings []finding) {
 	ui.Heading("modharbor doctor", inst.Label())
-	ui.Blank()
 
 	if len(findings) == 0 {
+		ui.Blank()
 		ui.Success("no problems found")
 		ui.Blank()
 		return
@@ -512,7 +522,6 @@ func renderDoctor(inst *instance.Info, findings []finding) {
 			ui.Printf("      %s %s\n", ui.InfoC("fix:"), ui.Muted(f.fix))
 		}
 	}
-	ui.Blank()
 	ui.Blank()
 
 	if errors > 0 {

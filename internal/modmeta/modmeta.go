@@ -539,7 +539,12 @@ func parseModsToml(s string) (*Meta, bool) {
 
 		if strings.HasPrefix(raw, "[") {
 			flushDep()
+			// TOML allows quoted header keys, and YetAnotherConfigLib writes
+			// [["dependencies.yet_another_config_lib_v3"]]. Unquoted, that
+			// header was not recognised, so each dependency's modId
+			// ("minecraft") overwrote the mod's own id.
 			name := strings.Trim(strings.Trim(raw, "[]"), " ")
+			name = strings.NewReplacer("\"", "", "'", "").Replace(name)
 			head := name
 			if i := strings.IndexAny(head, "/."); i > 0 {
 				head = head[:i]

@@ -50,7 +50,7 @@ cannot be identified at all are left alone unless --copy-unknown is passed.
 
 Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 `),
-		Example: strings.TrimSpace(`
+		Example: examples(`
   # See exactly what would happen
   modharbor migrate 26.2-fabric-mod 26.3-fabric-mod --dry-run
 
@@ -83,7 +83,10 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 			}
 			// --loader applies to the target: version selection reads the
 			// destination's loader, the source side is only identified.
-			if err := applyLoaderOverride(dst); err != nil {
+			if err := applyOverrides(dst); err != nil {
+				return err
+			}
+			if err := requireMCVersion(dst); err != nil {
 				return err
 			}
 			if src.Path == dst.Path {
@@ -168,6 +171,8 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 	f.BoolVar(&copyUnknown, "copy-unknown", false, "copy mods that have no upstream match verbatim")
 	f.BoolVar(&allowDowngrade, "allow-downgrade", false, "install older builds when the target has newer ones")
 	f.StringVar(&channel, "version-channel", "", "release channel: release, beta, alpha")
+	// The global --channel does the same thing; this spelling stays working.
+	_ = f.MarkDeprecated("version-channel", "use --channel instead")
 	f.StringArrayVar(&include, "include", nil, "only migrate these mods (repeatable)")
 	f.StringArrayVar(&exclude, "exclude", nil, "skip these mods (repeatable)")
 	f.BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
@@ -224,6 +229,14 @@ func tallyOf(r *migrate.Report) tallyJSON {
 }
 
 // renderMigration prints the plan or the result.
+// pick returns a when cond holds, else b.
+func pick(cond bool, a, b string) string {
+	if cond {
+		return a
+	}
+	return b
+}
+
 func renderMigration(src, dst *instance.Info, rep *migrate.Report, isPreview bool) {
 	title := "Migration plan"
 	if !rep.DryRun {
@@ -232,6 +245,7 @@ func renderMigration(src, dst *instance.Info, rep *migrate.Report, isPreview boo
 	_ = isPreview
 
 	ui.Heading(title, src.Label()+"  "+ui.Arrow()+"  "+dst.Label())
+	ui.Blank()
 
 	rows := make([]migrate.Result, 0, len(rep.Results))
 	rows = append(rows, rep.Results...)
@@ -239,12 +253,28 @@ func renderMigration(src, dst *instance.Info, rep *migrate.Report, isPreview boo
 		return actionRank(rows[i].Action) < actionRank(rows[j].Action)
 	})
 
+	// Versions are padded to one width so the file names line up.
+	detailWidth = 0
+	for _, r := range rows {
+		if r.Action == migrate.ActionInstall {
+			detailWidth = max(detailWidth, ui.VisibleWidth(r.TargetVersion))
+		}
+	}
+
 	shown := 0
 	for _, r := range rows {
+		if r.Action == migrate.ActionKeep && r.Warning == "" {
+			continue
+		}
 		if r.Action == migrate.ActionKeep {
+			ui.Task("warn", truncateName(r.Title, 30), ui.Warnc(r.Warning))
+			shown++
 			continue
 		}
 		ui.Task(actionState(r.Action), truncateName(r.Title, 30), actionDetail(r))
+		if r.Warning != "" {
+			ui.Hint(r.Warning)
+		}
 		shown++
 	}
 	if shown > 0 {
@@ -264,10 +294,10 @@ func renderMigration(src, dst *instance.Info, rep *migrate.Report, isPreview boo
 
 	p := ui.NewPanel("Summary")
 	if rep.Installed > 0 {
-		p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(rep.Installed), 4), ui.OK("to install"))
+		p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(rep.Installed), 4), ui.OK(pick(rep.DryRun, "to install", "installed")))
 	}
 	if rep.Replaced > 0 {
-		p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(rep.Replaced), 4), ui.Accent("to replace"))
+		p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(rep.Replaced), 4), ui.Accent(pick(rep.DryRun, "to replace", "replaced")))
 	}
 	if rep.Copied > 0 {
 		p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(rep.Copied), 4), ui.Muted("copied verbatim"))
@@ -296,6 +326,9 @@ func renderMigration(src, dst *instance.Info, rep *migrate.Report, isPreview boo
 	if rep.DryRun {
 		ui.Info("dry run: nothing was written")
 		ui.Hint("re-run without --dry-run to apply")
+		if rep.Installed+rep.Replaced > 0 {
+			ui.Hint("dependency ranges are checked once the jars are downloaded; the real run may pick an older build")
+		}
 		ui.Blank()
 		return
 	}
@@ -346,10 +379,13 @@ func actionState(a migrate.Action) string {
 	}
 }
 
+// detailWidth is the column width renderMigration pads versions to.
+var detailWidth int
+
 func actionDetail(r migrate.Result) string {
 	switch r.Action {
 	case migrate.ActionInstall:
-		return ui.OK(r.TargetVersion) + ui.Faint("  "+r.TargetFile)
+		return ui.OK(ui.Pad(r.TargetVersion, detailWidth)) + ui.Faint("  "+r.TargetFile)
 	case migrate.ActionReplace:
 		return ui.Diff(orDash(r.SourceVersion), r.TargetVersion)
 	case migrate.ActionCopy:

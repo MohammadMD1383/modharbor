@@ -34,6 +34,10 @@ func TestSearchRendersNoSlugLetterColumn(t *testing.T) {
 	if got := strings.TrimSpace(row); !strings.HasPrefix(got, title) {
 		t.Errorf("row starts with %q, want the project title %q\nline: %q", got, title, row)
 	}
+	// The hint says "modharbor add <slug>", so the full slug must be visible.
+	if !strings.Contains(row, sodiumSlug) {
+		t.Errorf("row does not show the slug %q: %q", sodiumSlug, row)
+	}
 }
 
 // B5: the README documented `modharbor list --all`, which is not a flag the

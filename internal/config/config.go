@@ -227,9 +227,9 @@ func Save(paths Paths, cfg *Config) error {
 
 // DefaultMinecraftDir auto-detects the user's Minecraft installation.
 //
-// It probes, in order: an explicit config value, $MINECRAFT_DIR,
-// launcher-specific defaults per platform, then the presence of a
-// versions/ directory in the home directory.
+// It probes, in order: $MODHARBOR_MINECRAFT_DIR, %APPDATA%\.minecraft (the
+// official launcher and TLauncher on Windows), then launcher defaults under the
+// home directory, returning the first that has a versions/ directory.
 func DefaultMinecraftDir() string {
 	if v := os.Getenv("MODHARBOR_MINECRAFT_DIR"); v != "" {
 		return v
@@ -238,7 +238,14 @@ func DefaultMinecraftDir() string {
 	if err != nil {
 		return ""
 	}
-	candidates := []string{
+	var candidates []string
+	// Windows: the official launcher and TLauncher both keep the game in
+	// %APPDATA%\.minecraft. Without this the search fell through to
+	// C:\Users\<you>\.minecraft, which does not exist, and found nothing.
+	if appData := os.Getenv("APPDATA"); appData != "" {
+		candidates = append(candidates, filepath.Join(appData, ".minecraft"))
+	}
+	candidates = append(candidates,
 		filepath.Join(home, ".minecraft"),
 		filepath.Join(home, ".local", "share", "minecraft"),
 		filepath.Join(home, "Library", "Application Support", "minecraft"),
@@ -247,13 +254,13 @@ func DefaultMinecraftDir() string {
 		filepath.Join(home, ".multimc", "instances"),
 		filepath.Join(home, "Documents", "MultiMC", "instances"),
 		filepath.Join(home, "Games", "itch", "minecraft"),
-	}
+	)
 	for _, c := range candidates {
 		if isMinecraftDir(c) {
 			return c
 		}
 	}
-	return filepath.Join(home, ".minecraft")
+	return candidates[0]
 }
 
 func isMinecraftDir(p string) bool {

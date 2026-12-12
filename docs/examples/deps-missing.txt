@@ -1,0 +1,11 @@
+$ modharbor deps 1.21.1 --missing
+
+────────────────────────────────────────────────────────────────────────
+  Dependencies
+  fabric-loader-0.16.10-1.21.1 (MC 1.21.1, Fabric)
+────────────────────────────────────────────────────────────────────────
+
+  ▲ Iris Shaders                   needs sodium  0.6.x  (installed: 0.8.13+mc1.21.1)
+
+▲ 1 missing dependency reference(s)
+

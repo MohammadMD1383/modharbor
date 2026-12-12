@@ -31,7 +31,7 @@ LDFLAGS ?= -s -w \
 SRC_DIRS := cmd internal
 
 .PHONY: all build install test race vet fmt fmt-check lint cover tidy check \
-	clean snapshot release help
+	clean snapshot release docs docs-serve help
 
 all: build ## Build the modharbor binary into bin/
 
@@ -96,3 +96,10 @@ help: ## List the available targets
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*?##/ { printf "  %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 	@printf '\nOverridable: GO, BINARY, BIN_DIR, VERSION, COMMIT, DATE, LDFLAGS\n'
 	@printf 'Example: make build VERSION=1.2.3\n'
+
+docs: ## Regenerate the command reference and build the docs site into site/
+	$(GO) generate ./internal/cli
+	mkdocs build --strict
+
+docs-serve: ## Preview the docs site at http://127.0.0.1:8000
+	mkdocs serve

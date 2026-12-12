@@ -1,0 +1,19 @@
+$ modharbor rollback 1.21.1 --yes
+
+────────────────────────────────────────────────────────────────────────
+  Rollback complete
+  fabric-loader-0.16.10-1.21.1 (MC 1.21.1, Fabric)  20261212T113509Z
+────────────────────────────────────────────────────────────────────────
+
+  ⇢ 5 file(s) restored            20261212T113509Z
+  ⇢ 5 current jar(s) archived     the restore is undoable
+
+  ╭ Summary ───────╮
+  │    5  restored │
+  │    5  archived │
+  ╰────────────────╯
+
+✔ restored 5 file(s) from 20261212T113509Z
+the jars it displaced are in ~/.minecraft/versions/fabric-loader-0.16.10-1.21.1/mods/.modharbor-backup/…
+  └─ undo this with `modharbor rollback --list`
+

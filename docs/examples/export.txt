@@ -1,0 +1,20 @@
+$ modharbor export ./packs
+
+────────────────────────────────────────────────────────────────────────
+  Export
+  fabric-loader-0.16.10-1.21.1 (MC 1.21.1, Fabric)  →  ./packs/fabric-loader-0.16.10-1.21.1-1.21.1.mrpack
+────────────────────────────────────────────────────────────────────────
+
+  ✔ fabric-loader-0.16.10-1.21.1  1.21.1
+  ✔ 8 mod(s)                      resolved by download URL
+
+  ╭ Summary ──────────────────────────────────╮
+  │    8  referenced by URL                   │
+  │    0  shipped as overrides                │
+  │    —  configs and resource packs included │
+  │    8  files in the manifest               │
+  ╰───────────────────────────────────────────╯
+
+✔ wrote ./packs/fabric-loader-0.16.10-1.21.1-1.21.1.mrpack
+  └─ restore it anywhere with `modharbor import fabric-loader-0.16.10-1.21.1-1.21.1.mrpack <instance>`
+

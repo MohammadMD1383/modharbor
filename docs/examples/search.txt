@@ -1,0 +1,19 @@
+$ modharbor search zoom --limit 5
+
+────────────────────────────────────────────────────────────────────────
+  Modrinth search
+  zoom  ·  MC 1.21.1
+────────────────────────────────────────────────────────────────────────
+
+  PROJECT                 SLUG           DESCRIPTION                                      DL    ★
+  ───────────────────────────────────────────────────────────────────────────────────────────────
+  Zoomify (Zoom)          zoomify        A zoom mod with infinite customizability.     75.4M  11k
+  Just Zoom               just-zoom      Lots of new features and improvements for t…  11.0M   1k
+  Xaero Zoomout           xaero-zoomout  Reduces the minimum zoom of Xaero's World M…   9.6M  458
+  Ok Zoomer - It's Zoom!  ok-zoomer      Ok Zoomer is a zoom mod that is powerful, l…   5.2M   1k
+  Logical Zoom            logical-zoom   A simple zoom key for Minecraft                1.6M   1k
+  ───────────────────────────────────────────────────────────────────────────────────────────────
+  74 results
+
+  └─ install with `modharbor add <slug>`
+

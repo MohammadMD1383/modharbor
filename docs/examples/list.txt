@@ -1,0 +1,18 @@
+$ modharbor list 1.21.1
+
+────────────────────────────────────────────────────────────────────────
+  Installed mods
+  fabric-loader-0.16.10-1.21.1 (MC 1.21.1, Fabric)
+────────────────────────────────────────────────────────────────────────
+
+     MOD           VERSION                     SIZE  ID
+  ──────────────────────────────────────────────────────────────
+  ✔  Fabric API    0.116.13+1.21.1           2.4 MB  fabric-api
+  ✔  FerriteCore   7.0.3-fabric            123.5 kB  ferritecore
+  ✔  Iris Shaders  1.8.7+1.21.1-fabric       2.7 MB  iris
+  ✔  Lithium       mc1.21.1-0.15.2-fabric  797.2 kB  lithium
+  ✔  Mod Menu      11.0.4                  973.1 kB  modmenu
+  ✔  Sodium        mc1.21.1-0.8.13-fabric    1.6 MB  sodium
+  ──────────────────────────────────────────────────────────────
+     6             identified                8.6 MB
+

@@ -1,0 +1,2 @@
+$ modharbor config path
+~/.config/modharbor/config.json

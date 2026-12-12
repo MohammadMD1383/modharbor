@@ -1,0 +1,7 @@
+$ modharbor outdated 1.21
+
+  ✖ "1.21" matches more than one instance; specify one of:
+      fabric-loader-0.16.10-1.21.1
+      fabric-loader-0.16.10-1.21.4
+
+(exit status 1)

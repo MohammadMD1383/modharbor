@@ -1,0 +1,14 @@
+$ modharbor cache info
+
+────────────────────────────────────────────────────────────────────────
+  Cache
+  ~/.local/share/modharbor/state.json
+────────────────────────────────────────────────────────────────────────
+
+  File            ~/.local/share/modharbor/state.json
+  Size on disk    12.7 kB
+  Mod identities  20
+  API responses   0
+  Instances seen  3
+  Last written    2026-12-12 15:05:18
+

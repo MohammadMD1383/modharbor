@@ -1,0 +1,7 @@
+$ modharbor list nope
+
+  ✖ no instance matches "nope"
+
+  try: modharbor instances
+
+(exit status 1)

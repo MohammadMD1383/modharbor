@@ -1,0 +1,4 @@
+$ modharbor version
+modharbor 0.3.0 (32662f0)
+  runtime:  go1.27.3 linux/amd64
+

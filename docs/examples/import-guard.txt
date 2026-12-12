@@ -1,0 +1,7 @@
+$ modharbor import ./packs/fabric-loader-0.16.10-1.21.1-1.21.1.mrpack 1.21.4 --dry-run
+
+  ✖ this pack is for Minecraft 1.21.1 but fabric-loader-0.16.10-1.21.4 runs 1.21.4, so its mods would not load
+
+To move mods to another Minecraft version use `modharbor migrate`; pass --force to import anyway
+
+(exit status 1)

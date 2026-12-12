@@ -1,91 +1,119 @@
-# Installing modharbor
+# Installation
 
-Three ways to get it. All three come out of the same tagged release, so pick
-whichever fits how you already work.
+modharbor is a single static binary with no runtime dependencies. Every
+[GitHub release](https://github.com/MohammadMD1383/modharbor/releases/latest)
+ships archives for Windows, macOS and Linux, Linux packages, and a checksum file.
 
-## 1. `go install`
+## Windows
+
+1. Download `modharbor_<version>_windows_amd64.zip` (or `_arm64` on ARM
+   machines) from the [latest release](https://github.com/MohammadMD1383/modharbor/releases/latest).
+2. Extract it, for example to `C:\Tools\modharbor`.
+3. Add that folder to your `PATH` so you can run `modharbor` from any terminal:
+   open PowerShell and run
+
+    ```powershell
+    [Environment]::SetEnvironmentVariable("Path", $env:Path + ";C:\Tools\modharbor", "User")
+    ```
+
+    then open a new terminal window.
+4. Check it works:
+
+    ```powershell
+    modharbor version
+    ```
+
+Windows gets a `.zip` because Explorer opens it without extra tools; the binary
+inside is `modharbor.exe`.
+
+## macOS and Linux archives
+
+```sh
+# pick your platform: linux_amd64, linux_arm64, darwin_amd64, darwin_arm64
+VERSION=0.3.0
+curl -LO https://github.com/MohammadMD1383/modharbor/releases/download/v$VERSION/modharbor_${VERSION}_linux_amd64.tar.gz
+tar xzf modharbor_${VERSION}_linux_amd64.tar.gz modharbor
+sudo install modharbor /usr/local/bin/
+```
+
+The binaries are built with `CGO_ENABLED=0`, so they run on any distribution
+regardless of its libc.
+
+## Debian/Ubuntu and Fedora/openSUSE packages
+
+```sh
+sudo apt install ./modharbor_0.3.0_linux_amd64.deb   # Debian, Ubuntu
+sudo dnf install ./modharbor_0.3.0_linux_amd64.rpm   # Fedora, RHEL, openSUSE
+```
+
+Both install `/usr/bin/modharbor` plus the licence, README and changelog under
+`/usr/share/doc/modharbor/`. Packages exist for `amd64` and `arm64`.
+
+## With Go
 
 ```sh
 go install github.com/MohammadMD1383/modharbor/cmd/modharbor@latest
 ```
 
-Needs Go 1.23 or newer. This is the only method that needs nothing but a Go
-toolchain — but it only works **once a `v*` tag exists**, because `@latest`
-resolves against the module proxy's list of tagged versions. Before v0.1.0 there
-is nothing to resolve, and the command fails with an "unknown revision"
-message rather than installing anything.
+Needs Go 1.23 or newer, and `$(go env GOPATH)/bin` on your `PATH`. A
+`go install` build reports its module version in `modharbor version`.
 
-If you install this way, that is the only install path you need: `GOBIN`
-(or `GOPATH/bin`, or `~/go/bin`) has to be on your `PATH`.
+## Release assets
 
-## 2. Prebuilt binaries
-
-Every tagged release attaches one archive per platform to
-[GitHub Releases](https://github.com/MohammadMD1383/modharbor/releases). The
-binaries are static (`CGO_ENABLED=0`), so they run on any distro without a
-matching libc.
-
-| Platform | Asset | Contents |
-| --- | --- | --- |
-| linux/amd64 | `modharbor_<version>_linux_amd64.tar.gz` | `modharbor`, `LICENSE`, `README.md`, `CHANGELOG.md` |
-| linux/arm64 | `modharbor_<version>_linux_arm64.tar.gz` | same |
-| darwin/amd64 | `modharbor_<version>_darwin_amd64.tar.gz` | same |
-| darwin/arm64 | `modharbor_<version>_darwin_arm64.tar.gz` | same |
-| windows/amd64 | `modharbor_<version>_windows_amd64.zip` | `modharbor.exe`, `LICENSE`, `README.md`, `CHANGELOG.md` |
-| windows/arm64 | `modharbor_<version>_windows_arm64.zip` | same |
-
-**Windows is `.zip`, not `.tar.gz`.** The archives for every other platform are
-`.tar.gz`; Windows gets `.zip` because that is what Windows can open without a
-third-party tool. Nothing else differs between the platforms.
-
-Plus two linux packages per architecture:
-
-| Platform | Assets |
+| Asset | Platform |
 | --- | --- |
-| linux/amd64 | `modharbor_<version>_linux_amd64.deb`, `modharbor_<version>_linux_amd64.rpm` |
-| linux/arm64 | `modharbor_<version>_linux_arm64.deb`, `modharbor_<version>_linux_arm64.rpm` |
+| `modharbor_<version>_windows_amd64.zip`, `_windows_arm64.zip` | Windows |
+| `modharbor_<version>_darwin_amd64.tar.gz`, `_darwin_arm64.tar.gz` | macOS (Intel, Apple silicon) |
+| `modharbor_<version>_linux_amd64.tar.gz`, `_linux_arm64.tar.gz` | Linux |
+| `modharbor_<version>_linux_amd64.deb` / `.rpm`, `_linux_arm64.deb` / `.rpm` | Linux packages |
+| `checksums.txt` | SHA-256 of every file above |
 
-They install `modharbor` into `/usr/bin/modharbor` and the `LICENSE`,
-`README.md` and `CHANGELOG.md` into `/usr/share/doc/modharbor/`.
+Each archive holds the binary, `LICENSE`, `README.md` and `CHANGELOG.md`.
+There is no Homebrew, Scoop, Chocolatey or AUR package yet.
 
-There is no AUR, Homebrew, Scoop or Chocolatey package. The release workflow
-builds archives and deb/rpm only — see `.goreleaser.yaml` — so do not expect a
-`brew install modharbor` or an AUR package to work. `go install` and the
-archives above are the whole list.
+## Verify the download
 
-## 3. Verifying what you downloaded
-
-Every release attaches a `checksums.txt` covering all ten files above. Check it
-before you run anything:
-
-```console
-$ sha256sum -c checksums.txt
-modharbor_0.2.0_linux_amd64.tar.gz: OK
-…
+```sh
+sha256sum --ignore-missing -c checksums.txt     # Linux
+shasum -a 256 --ignore-missing -c checksums.txt # macOS
 ```
 
-Then confirm the binary is the one you think it is:
+On Windows:
 
-```console
-$ modharbor version
-modharbor 0.2.0 (abc1234)
-  built:    2026-10-02T15:04:05Z
-  runtime:  go1.23.0 linux/amd64
+```powershell
+Get-FileHash .\modharbor_0.3.0_windows_amd64.zip -Algorithm SHA256
 ```
 
-The `built:` line is the commit time stamped in at link time
-(`.goreleaser.yaml` sets it via `-ldflags -X`), so it changes with every tag. The
-`runtime:` line is the Go release the binary was *built* with, not the one you
-run it with — it will not change if you copy the binary to a newer machine.
+and compare the hash with the matching line of `checksums.txt`.
 
-## Building it yourself
+Then confirm the version:
+
+```console
+--8<-- "docs/examples/version.txt"
+```
+
+## Shell completion
+
+```sh
+modharbor completion bash > /etc/bash_completion.d/modharbor   # bash
+modharbor completion zsh > "${fpath[1]}/_modharbor"            # zsh
+modharbor completion fish > ~/.config/fish/completions/modharbor.fish
+modharbor completion powershell | Out-String | Invoke-Expression  # PowerShell, current session
+```
+
+## Build from source
 
 ```sh
 git clone https://github.com/MohammadMD1383/modharbor
 cd modharbor
-make build          # bin/modharbor, version/commit/date stamped in
-make snapshot       # goreleaser release --snapshot --clean, no publishing
+make build      # bin/modharbor with version, commit and date stamped in
 ```
 
-`make snapshot` is the honest way to prove a change to `.goreleaser.yaml` still
-works. It writes to `dist/`, which is gitignored, and uploads nothing.
+## Uninstall
+
+Delete the binary (or `apt remove modharbor` / `dnf remove modharbor`). To
+remove its data too, delete the files printed by `modharbor config path` and
+`modharbor cache path`, and the `modharbor` folder in your user cache directory
+(`%LOCALAPPDATA%\modharbor` on Windows, `~/Library/Caches/modharbor` on macOS,
+`~/.cache/modharbor` on Linux). Your mods are never stored there; nothing in
+your Minecraft folder depends on modharbor.

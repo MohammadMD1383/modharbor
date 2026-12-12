@@ -1,0 +1,12 @@
+$ modharbor remove zoomify --yes
+
+────────────────────────────────────────────────────────────────────────
+  Remove
+  fabric-loader-0.16.10-1.21.1 (MC 1.21.1, Fabric)
+────────────────────────────────────────────────────────────────────────
+
+  − Zoomify (Zoom)                 Zoomify-2.14.6+1.21.1.jar
+
+✔ Removed 1 mod(s)
+  └─ the jars are in ~/.minecraft/versions/fabric-loader-0.16.10-1.21.1/mods/.modharbor-backup/removed; move one back to restore it
+

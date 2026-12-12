@@ -1,0 +1,104 @@
+# Quick start
+
+This walks through the everyday loop on a real Fabric 1.21.1 profile: see what
+modharbor found, check for updates, apply them, and undo if something breaks.
+Every block below is real output.
+
+## 1. Find your instance
+
+An *instance* is one mods folder plus the Minecraft version and loader it
+belongs to. modharbor finds your Minecraft directory on its own
+(`%APPDATA%\.minecraft` on Windows, `~/Library/Application Support/minecraft`
+on macOS, `~/.minecraft` on Linux) and lists what it sees:
+
+```console
+--8<-- "docs/examples/instances.txt"
+```
+
+Two layouts show up here, and modharbor handles both:
+
+=== "Shared folder (launcher default)"
+
+    The official launcher and TLauncher put every profile's mods in
+    `.minecraft/mods` unless you gave the profile its own game directory. That
+    folder appears as the `.minecraft` instance. Its Minecraft version comes from
+    the most recently played modded profile in `launcher_profiles.json`.
+
+    ```console
+    modharbor outdated .minecraft
+    ```
+
+=== "One folder per version"
+
+    With *separate game directories* (TLauncher's "use separate folders" option,
+    or a profile whose game directory is `versions/<id>`), each version has its
+    own `versions/<id>/mods`. Refer to it by its id, or any unique part of it:
+
+    ```console
+    modharbor outdated 1.21.1
+    ```
+
+If your Minecraft lives somewhere unusual, pass `--minecraft <dir>` (or set it
+once with `modharbor config set minecraftDir <dir>`). To avoid typing the
+instance every time:
+
+```console
+--8<-- "docs/examples/config-set.txt"
+```
+
+## 2. See what is installed
+
+```console
+--8<-- "docs/examples/list.txt"
+```
+
+Every jar was identified by its exact hash. `modharbor scan` shows how each one
+was matched.
+
+## 3. Check for updates
+
+```console
+--8<-- "docs/examples/outdated.txt"
+```
+
+## 4. Check for problems
+
+```console
+--8<-- "docs/examples/doctor-error.txt"
+```
+
+Iris 1.8.7 asks for Sodium 0.6, but 0.8 is installed — the updated Iris fixes it.
+
+## 5. Update
+
+Preview first, then apply. Without `--all`, modharbor asks which mods to update.
+
+```console
+--8<-- "docs/examples/update-all.txt"
+```
+
+```console
+--8<-- "docs/examples/doctor-clean.txt"
+```
+
+## 6. Something broke? Roll back
+
+The jars an update replaces go into a snapshot under
+`mods/.modharbor-backup/`. List them, preview, restore:
+
+```console
+--8<-- "docs/examples/rollback-list.txt"
+```
+
+```console
+--8<-- "docs/examples/rollback.txt"
+```
+
+The restore is itself undoable: the jars it displaced went into a new snapshot.
+
+## Next steps
+
+- Add mods: `modharbor search`, `modharbor info` and `modharbor add` — see the
+  [command reference](reference/commands/modharbor_add.md).
+- New Minecraft release? [Migrate your mods](migrating.md).
+- Learn [how it works](concepts.md).

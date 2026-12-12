@@ -25,8 +25,9 @@ commands are instant and work offline.
 
   modharbor cache info     show cache size and entry counts
   modharbor cache path     print the cache file location
-  modharbor cache clear    remove every cached resolution
+  modharbor cache clear    remove every cached resolution, manual links included
   modharbor cache prune    drop only expired API responses
+  modharbor cache forget   drop one cached identity by sha1
 `),
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

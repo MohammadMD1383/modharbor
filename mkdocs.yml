@@ -1,0 +1,114 @@
+site_name: modharbor
+site_description: Keep your Minecraft mods up to date, consistent and recoverable — from the command line.
+site_url: https://mohammadmd1383.github.io/modharbor/
+repo_url: https://github.com/MohammadMD1383/modharbor
+repo_name: MohammadMD1383/modharbor
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2026 Mohammad Dastjerdi · MIT License
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: green
+      accent: light green
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: green
+      accent: light green
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+  icon:
+    logo: material/sail-boat
+    repo: fontawesome/brands/github
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - content.code.copy
+    - content.tabs.link
+    - search.suggest
+    - search.highlight
+    - toc.follow
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+
+plugins:
+  - search
+
+exclude_docs: |
+  examples/
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Installation: install.md
+      - Quick start: quickstart.md
+  - Guides:
+      - Concepts: concepts.md
+      - Configuration: configuration.md
+      - Moving to a new Minecraft version: migrating.md
+      - Modpacks (.mrpack): modpacks.md
+      - Troubleshooting & FAQ: troubleshooting.md
+  - Command reference:
+      - reference/commands/index.md
+      - Global flags: reference/commands/global-flags.md
+      - modharbor: reference/commands/modharbor.md
+      - add: reference/commands/modharbor_add.md
+      - cache: reference/commands/modharbor_cache.md
+      - cache clear: reference/commands/modharbor_cache_clear.md
+      - cache forget: reference/commands/modharbor_cache_forget.md
+      - cache info: reference/commands/modharbor_cache_info.md
+      - cache path: reference/commands/modharbor_cache_path.md
+      - cache prune: reference/commands/modharbor_cache_prune.md
+      - completion: reference/commands/modharbor_completion.md
+      - config: reference/commands/modharbor_config.md
+      - config get: reference/commands/modharbor_config_get.md
+      - config list: reference/commands/modharbor_config_list.md
+      - config path: reference/commands/modharbor_config_path.md
+      - config set: reference/commands/modharbor_config_set.md
+      - deps: reference/commands/modharbor_deps.md
+      - doctor: reference/commands/modharbor_doctor.md
+      - export: reference/commands/modharbor_export.md
+      - import: reference/commands/modharbor_import.md
+      - info: reference/commands/modharbor_info.md
+      - instances: reference/commands/modharbor_instances.md
+      - link: reference/commands/modharbor_link.md
+      - list: reference/commands/modharbor_list.md
+      - migrate: reference/commands/modharbor_migrate.md
+      - outdated: reference/commands/modharbor_outdated.md
+      - remove: reference/commands/modharbor_remove.md
+      - rollback: reference/commands/modharbor_rollback.md
+      - scan: reference/commands/modharbor_scan.md
+      - search: reference/commands/modharbor_search.md
+      - unlink: reference/commands/modharbor_unlink.md
+      - update: reference/commands/modharbor_update.md
+      - version: reference/commands/modharbor_version.md
+      - watch: reference/commands/modharbor_watch.md
+  - Project:
+      - Contributing: contributing.md
+      - Changelog: changelog.md
+      - Architecture: internals/architecture.md
+      - Providers: internals/providers.md

@@ -33,6 +33,13 @@ var activeSpinners atomic.Int32
 // ActiveSpinners reports how many spinners are animating right now.
 func ActiveSpinners() int { return int(activeSpinners.Load()) }
 
+// activeTaskBars counts the live progress lines currently on screen.
+var activeTaskBars atomic.Int32
+
+// ActiveLiveLines reports how many spinners or progress lines are currently
+// drawn and could redraw over later output.
+func ActiveLiveLines() int { return int(activeSpinners.Load() + activeTaskBars.Load()) }
+
 // SetSpinnerTerminalForTest overrides terminal detection for spinners and
 // returns a function that restores the previous behaviour.
 func SetSpinnerTerminalForTest(fn func(io.Writer) bool) func() {

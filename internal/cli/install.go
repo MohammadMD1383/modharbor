@@ -52,6 +52,10 @@ func installProjects(ctx context.Context, a *app.App, inst *instance.Info, proje
 		scratch   string
 	)
 
+	bar := newLiveBar("resolving")
+	defer bar.Stop()
+	processed := 0
+
 	for len(queue) > 0 {
 		ref := queue[0]
 		queue = queue[1:]
@@ -60,8 +64,13 @@ func installProjects(ctx context.Context, a *app.App, inst *instance.Info, proje
 			continue
 		}
 		seen[ref] = true
+		// Dependencies join the queue as they are discovered, so the total
+		// is what is known so far: done plus this one plus what is queued.
+		known := processed + 1 + len(queue)
+		bar.Step("resolving", processed, known, ref)
 
 		proj, err := resolveProject(ctx, cli, ref)
+		processed++
 		if err != nil {
 			return nil, nil, fmt.Errorf("resolving %s: %w", ref, err)
 		}
@@ -109,7 +118,7 @@ func installProjects(ctx context.Context, a *app.App, inst *instance.Info, proje
 					u = f.URL
 				}
 				path := filepath.Join(scratch, f.Filename)
-				if err := downloadInto(ctx, u, path, f.SHA512(), newTransfer(proj.Title, f.Size)); err != nil {
+				if err := downloadInto(ctx, u, path, f.SHA512(), addTransfer(bar, processed-1, processed+len(queue), proj.Title, f.Size)); err != nil {
 					return nil, nil, fmt.Errorf("downloading %s: %w", proj.Title, err)
 				}
 				if p := migrate.LoaderProblem(path, inst); p != "" {
@@ -323,4 +332,14 @@ func shortDigest(d string) string {
 		return "none"
 	}
 	return d
+}
+
+// addTransfer builds the transfer for one add download, drawn on the shared
+// live line with the overall count of mods (including dependencies).
+func addTransfer(bar *liveBar, done, total int, label string, size int64) *transfer {
+	if !progressEnabled() || bar == nil {
+		return nil
+	}
+	bar.Step("downloading", done, total, label)
+	return &transfer{Label: label, Total: size, live: bar, done: done, total: total}
 }

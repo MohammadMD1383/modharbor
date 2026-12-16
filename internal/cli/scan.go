@@ -10,6 +10,7 @@ import (
 	"github.com/MohammadMD1383/modharbor/internal/app"
 	"github.com/MohammadMD1383/modharbor/internal/hashutil"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
+	"github.com/MohammadMD1383/modharbor/internal/migrate"
 	"github.com/MohammadMD1383/modharbor/internal/modmeta"
 	"github.com/MohammadMD1383/modharbor/internal/resolver"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
@@ -158,9 +159,15 @@ func scanInstance(ctx context.Context, a *app.App, inst *instance.Info, force bo
 	}).ForInstance(inst.MCVersion, loaderName(inst.Type))
 
 	if !flagOffline {
-		sp := ui.NewSpinner(fmt.Sprintf("Identifying %d mods", len(cands))).Start()
+		bar := newLiveBar("identifying")
+		if len(cands) > 0 {
+			bar.Step(migrate.PhaseIdentifying, 0, len(cands), "")
+		}
+		scoped.SetProgressItem(func(done, total int, name string) {
+			bar.Step(migrate.PhaseIdentifying, done, total, name)
+		})
 		results := scoped.ResolveAll(ctx, cands)
-		sp.Done("")
+		bar.Stop()
 
 		rows := make([]ScannedMod, 0, len(results))
 		for _, r := range results {

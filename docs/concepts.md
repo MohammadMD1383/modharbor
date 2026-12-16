@@ -67,6 +67,34 @@ over automatic identification and never expire.
 --8<-- "docs/examples/link.txt"
 ```
 
+## Progress on a terminal
+
+Long commands draw one live progress line on stderr while they work, and
+erase it before printing results or asking a question:
+
+```text
+identifying  ██████████░░░░░░░░░░  50% 4/8  Sodium
+checking     ██████░░░░░░░░░░░░░░  30% 0/2  Fabric Language Kotlin  4.9 MB/8.3 MB  3.1 MB/s  ETA 1.1s
+```
+
+The line shows the phase (`identifying`, `planning`, `checking`,
+`downloading`, `installing`, `resolving`, `importing`), a bar with the
+number of mods done out of the total, and the mod being worked on. While a
+file downloads it also shows the bytes received, and, once the transfer has
+been running for a moment, the speed and an estimated time remaining. Speed
+and the estimate only appear when the server reports the file size.
+
+`migrate` and `update` show identifying and planning, then, when they apply
+changes, checking (the dependency-range downloads) and installing.
+`outdated`, `doctor`, `list`, `scan` and the other commands that identify
+jars show the identifying and planning phases. `add` shows resolving and
+downloading, counting dependencies as they are discovered. `import` shows
+each pack file as it downloads.
+
+The line is not drawn when stderr is not a terminal (pipes, redirects), with
+`--quiet`, `--json` or `--no-color`, when `NO_COLOR` is set, or in CI, so
+logs and scripts see exactly the same output as before.
+
 ## Providers
 
 **Modrinth** is the source of truth for updates and downloads, and needs no

@@ -145,7 +145,10 @@ func planUpdates(ctx context.Context, a *app.App, inst *instance.Info, rows []Sc
 	// Run one migration pass with everything disabled, purely to compute the
 	// plan. This keeps a single code path responsible for version selection.
 	mig := migrate.New(a.MR(), resolver.New(resolver.Options{Modrinth: a.MR(), Cache: st}), st)
+	bar := newLiveBar("planning")
+	defer bar.Stop()
 	rep, err := mig.Run(ctx, inst, inst, migrate.Options{
+		Progress:       bar,
 		Channel:        a.Channel(),
 		DryRun:         true,
 		Force:          opts.force,

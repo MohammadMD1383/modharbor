@@ -36,7 +36,7 @@ func recordPrompts(t *testing.T, answer string) *promptRecord {
 		return ui.NewPrompterIO(&observingReader{
 			r: strings.NewReader(answer),
 			before: func() {
-				rec.active = append(rec.active, ui.ActiveSpinners())
+				rec.active = append(rec.active, ui.ActiveLiveLines())
 			},
 		}, &promptWriter{rec: rec}, assume)
 	}
@@ -79,7 +79,7 @@ func (r *promptRecord) assertQuiet(t *testing.T, out string) {
 				n, i+1, strings.TrimSpace(r.questions[min(i, len(r.questions)-1)]), out)
 		}
 	}
-	if n := ui.ActiveSpinners(); n != 0 {
+	if n := ui.ActiveLiveLines(); n != 0 {
 		t.Errorf("%d spinner(s) still animating after the command finished\n%s", n, out)
 	}
 }
@@ -161,7 +161,7 @@ func TestPlanningSpinnerStoppedOnEmptyAndError(t *testing.T) {
 			root.SetArgs(append([]string{"--color"}, args...))
 			_ = root.Execute()
 		})
-		if n := ui.ActiveSpinners(); n != 0 {
+		if n := ui.ActiveLiveLines(); n != 0 {
 			t.Errorf("%v left %d spinner(s) running", args, n)
 		}
 	}

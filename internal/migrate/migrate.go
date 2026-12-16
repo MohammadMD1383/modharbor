@@ -171,6 +171,11 @@ type Options struct {
 	Concurrency int
 	// OnProgress is called as each mod completes.
 	OnProgress func(done, total int, res Result)
+
+	// Progress observes long-running phases so the CLI can draw a live
+	// progress line. Every method may be called from several goroutines.
+	// Nil means no reporting.
+	Progress ProgressSink
 	// Force re-evaluates mods even when the target already has a match.
 	Force bool
 	// AllowDowngrade permits installing a build older than the one already
@@ -183,6 +188,35 @@ type Options struct {
 	Exclude []string
 }
 
+// ProgressSink receives progress from an engine run.
+type ProgressSink interface {
+	// Step reports done of total items finished in phase, and the item
+	// currently being worked on.
+	Step(phase string, done, total int, item string)
+	// FileStart reports that a download of item began; size is 0 if unknown.
+	FileStart(done, total int, item string, size int64)
+	// FileBytes reports n more bytes of the current download.
+	FileBytes(n int64)
+}
+
+// Progress phases reported through ProgressSink.Step.
+const (
+	PhaseIdentifying = "identifying"
+	PhasePlanning    = "planning"
+	PhaseChecking    = "checking"
+	PhaseDownloading = "downloading"
+	PhaseInstalling  = "installing"
+)
+
+func stepProgress(opts Options, phase string, done, total int, item string) {
+	if opts.Progress != nil {
+		opts.Progress.Step(phase, done, total, item)
+	}
+	if opts.OnProgress != nil {
+		opts.OnProgress(done, total, Result{Title: item})
+	}
+}
+
 // Engine performs migrations.
 type Engine struct {
 	mr    *modrinth.Client
@@ -191,6 +225,9 @@ type Engine struct {
 	// Lookup maps an already-present jar name in the target to its hash, so
 	// "keep" decisions do not require re-downloading.
 	targetHashes map[string]string
+	// runProgress is the sink of the run in progress, for the download and
+	// install phases. An Engine serves one run at a time.
+	runProgress ProgressSink
 }
 
 // New builds a migration engine.
@@ -235,16 +272,26 @@ func (e *Engine) Run(ctx context.Context, src, dst *instance.Info, opts Options)
 	cands = applyFilters(cands, opts)
 
 	scoped := e.res.ForInstance(dst.MCVersion, loaderName(dst.Type))
+	if opts.Progress != nil && len(cands) > 0 {
+		opts.Progress.Step(PhaseIdentifying, 0, len(cands), "")
+		scoped.SetProgressItem(func(done, total int, name string) {
+			stepProgress(opts, PhaseIdentifying, done, total, name)
+		})
+	}
 	results := scoped.ResolveAll(ctx, cands)
 
 	// For each identified mod, decide what the target should contain.
 	final := make([]Result, 0, len(results))
-	for _, rr := range results {
+	for i, rr := range results {
+		if opts.Progress != nil {
+			opts.Progress.Step(PhasePlanning, i, len(results), resultTitle(rr))
+		}
 		if rr.Resolution.Method == resolver.MethodUnmatched {
 			final = append(final, e.handleUnmatched(rr, opts))
-			continue
+		} else {
+			final = append(final, e.decide(ctx, rr, dst, dstIndex, opts))
 		}
-		final = append(final, e.decide(ctx, rr, dst, dstIndex, opts))
+		stepProgress(opts, PhasePlanning, i+1, len(results), resultTitle(rr))
 	}
 
 	final = dedupeByProject(final)
@@ -273,6 +320,7 @@ func (e *Engine) Run(ctx context.Context, src, dst *instance.Info, opts Options)
 			return nil, err
 		}
 		defer os.RemoveAll(jars)
+		e.runProgress = opts.Progress
 		e.reconcileRanges(ctx, final, src, dst, opts, jars)
 		rep.Summarise()
 		if err := e.materialize(ctx, final, src.ModsDirOrDefault(), dst); err != nil {
@@ -655,6 +703,14 @@ func (e *Engine) materialize(ctx context.Context, results []Result, srcDir strin
 		return err
 	}
 
+	var installed int
+	report := func(item string) {
+		if e.runProgress != nil {
+			e.runProgress.Step(PhaseInstalling, installed, changeCount, item)
+		}
+	}
+	report("")
+
 	// Install and copy actions are independent, so run them concurrently.
 	// Replacements run afterwards so that a failure cannot remove a mod
 	// before its replacement is safely on disk.
@@ -682,15 +738,21 @@ func (e *Engine) materialize(ctx context.Context, results []Result, srcDir strin
 				// instance's mods directory.
 				err = copyFile(filepath.Join(srcDir, r.SourceFile), dest)
 			default:
-				err = fetchResult(ctx, r, dest)
-			}
-			if err != nil {
 				mu.Lock()
+				doneNow := installed
+				mu.Unlock()
+				err = fetchResult(observeDownload(ctx, e.runProgress, doneNow, changeCount, r.Title, r.cachedJar != ""), r, dest)
+			}
+			mu.Lock()
+			if err != nil {
 				if firstErr == nil {
 					firstErr = err
 				}
-				mu.Unlock()
+			} else {
+				installed++
+				report(r.Title)
 			}
+			mu.Unlock()
 		}(r)
 	}
 	wg.Wait()
@@ -705,9 +767,14 @@ func (e *Engine) materialize(ctx context.Context, results []Result, srcDir strin
 		if r.Action != ActionReplace || (r.DownloadURL == "" && r.cachedJar == "") {
 			continue
 		}
-		if err := fetchResult(ctx, r, filepath.Join(modsDir, r.TargetFile)); err != nil {
+		if e.runProgress != nil {
+			e.runProgress.Step(PhaseInstalling, installed, changeCount, r.Title)
+		}
+		if err := fetchResult(observeDownload(ctx, e.runProgress, installed, changeCount, r.Title, r.cachedJar != ""), r, filepath.Join(modsDir, r.TargetFile)); err != nil {
 			return err
 		}
+		installed++
+		report(r.Title)
 		if r.SourceFile != "" && r.SourceFile != r.TargetFile {
 			if err := os.Remove(filepath.Join(modsDir, r.SourceFile)); err != nil && !os.IsNotExist(err) {
 				return fmt.Errorf("removing replaced %s: %w", r.SourceFile, err)
@@ -752,6 +819,18 @@ func fetchResult(ctx context.Context, r Result, dest string) error {
 		return fmt.Errorf("no download URL for %s", r.Title)
 	}
 	return downloadTo(ctx, r.DownloadURL, dest, r.ExpectedSHA512, r.SHA1)
+}
+
+// observeDownload returns ctx with an observer that reports this download to
+// sink, unless the jar is already cached from the range check.
+func observeDownload(ctx context.Context, sink ProgressSink, done, total int, item string, cached bool) context.Context {
+	if sink == nil || cached {
+		return ctx
+	}
+	return withDownloadObserver(ctx, &downloadObserver{
+		start: func(size int64) { sink.FileStart(done, total, item, size) },
+		add:   sink.FileBytes,
+	})
 }
 
 func versionOf(m *modmeta.Meta) string {
@@ -847,4 +926,15 @@ func intersects(keys []string, set map[string]bool) bool {
 		}
 	}
 	return false
+}
+
+// resultTitle names a resolver result for progress output.
+func resultTitle(rr resolver.Result) string {
+	if rr.Resolution.Title != "" {
+		return rr.Resolution.Title
+	}
+	if rr.Candidate.Meta != nil && rr.Candidate.Meta.Name != "" {
+		return rr.Candidate.Meta.Name
+	}
+	return filepath.Base(rr.Candidate.FileName)
 }

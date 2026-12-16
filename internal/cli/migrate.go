@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/MohammadMD1383/modharbor/internal/instance"
 	"github.com/MohammadMD1383/modharbor/internal/migrate"
@@ -123,8 +124,8 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 				// asked, and answering "no" changed nothing back.
 				previewOpts := opts
 				previewOpts.DryRun = true
-				preview, err := runPlanning(func(progress func(int, int, migrate.Result)) (*migrate.Report, error) {
-					previewOpts.OnProgress = progress
+				preview, err := runPlanning(func(progress func(*migrate.Options)) (*migrate.Report, error) {
+					progress(&previewOpts)
 					return eng.Run(cmd.Context(), src, dst, previewOpts)
 				})
 				if err != nil {
@@ -139,8 +140,8 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 				}
 			}
 
-			rep, err := runPlanning(func(progress func(int, int, migrate.Result)) (*migrate.Report, error) {
-				opts.OnProgress = progress
+			rep, err := runPlanning(func(progress func(*migrate.Options)) (*migrate.Report, error) {
+				progress(&opts)
 				return eng.Run(cmd.Context(), src, dst, opts)
 			})
 			if err != nil {
@@ -187,37 +188,77 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 // withConfigs enables the optional config-directory carry-over.
 var withConfigs bool
 
-// runPlanning runs one engine pass with a "planning" spinner, and always stops
-// the spinner before it returns, whether the pass succeeded, failed, or found
-// no mods at all. Callers therefore never render output or ask a question
-// while a spinner is still redrawing its line.
+// runPlanning runs one engine pass with a live progress line, and always stops
+// it before it returns, whether the pass succeeded, failed, or found no mods
+// at all. Callers therefore never render output or ask a question while
+// progress is still redrawing its line.
 //
-// The spinner used to be started by migrateProgress as soon as the progress
-// callback was built, and only stopped by that callback on done == total.
-// The engine never calls OnProgress, so nothing ever stopped it: the spinner
-// built for the options kept animating through the preview and kept erasing
-// the "Apply these changes?" prompt, and each later pass started one more.
-func runPlanning(pass func(progress func(int, int, migrate.Result)) (*migrate.Report, error)) (*migrate.Report, error) {
-	sp := startPlanning()
-	defer sp.Done("")
-	var progress func(int, int, migrate.Result)
-	if sp != nil {
-		progress = func(done, total int, r migrate.Result) {
-			if total > 0 {
-				sp.Update("planning %d/%d", done, total)
-			}
-		}
-	}
-	return pass(progress)
+// The old planning spinner was started by migrateProgress as soon as the
+// progress callback was built, and only stopped by that callback on
+// done == total. The engine never called OnProgress, so nothing ever stopped
+// it: the spinner built for the options kept animating through the preview
+// and kept erasing the "Apply these changes?" prompt, and each later pass
+// started one more.
+func runPlanning(pass func(opts func(*migrate.Options)) (*migrate.Report, error)) (*migrate.Report, error) {
+	bar := newLiveBar("planning")
+	defer bar.Stop()
+	return pass(func(o *migrate.Options) {
+		o.Progress = bar
+	})
 }
 
-// startPlanning starts the planning spinner, or returns nil when progress
-// output is disabled.
-func startPlanning() *ui.Spinner {
+// liveBar adapts ui.TaskBar to migrate.ProgressSink and mrpack progress.
+// A nil *liveBar draws nothing, and every method accepts it.
+type liveBar struct {
+	bar *ui.TaskBar
+
+	mu    sync.Mutex
+	done  int
+	total int
+}
+
+// newLiveBar starts a live progress line, or returns nil when progress
+// output is disabled by --quiet or --json. The bar itself also stays silent
+// when stderr is not a terminal, colour is off, or CI is set.
+func newLiveBar(phase string) *liveBar {
 	if flagQuiet || flagJSON {
 		return nil
 	}
-	return ui.NewSpinner("planning").Start()
+	return &liveBar{bar: ui.NewTaskBar(phase)}
+}
+
+func (l *liveBar) Step(phase string, done, total int, item string) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	l.done, l.total = done, total
+	l.mu.Unlock()
+	l.bar.Step(phase, done, total, item)
+}
+
+func (l *liveBar) FileStart(done, total int, item string, size int64) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	l.done, l.total = done, total
+	l.mu.Unlock()
+	l.bar.StartFile("", done, total, item, size)
+}
+
+func (l *liveBar) FileBytes(n int64) {
+	if l == nil {
+		return
+	}
+	l.bar.AddBytes(n)
+}
+
+func (l *liveBar) Stop() {
+	if l == nil {
+		return
+	}
+	l.bar.Stop()
 }
 
 // tallyJSON is the machine-readable form of a migration's outcome counts.

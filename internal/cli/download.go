@@ -35,6 +35,11 @@ var fetchClient = &http.Client{
 // nothing", which is the normal case under --json, --quiet and any
 // non-terminal stderr.
 type transfer struct {
+	// live, when set, draws this transfer on a shared live line that also
+	// shows overall done/total across several downloads.
+	live        *liveBar
+	done, total int
+
 	// Label leads the bar. installProjects passes the mod name, because
 	// "downloading 40 MB" tells a user far less than which of thirty jars
 	// they are waiting for.
@@ -134,7 +139,11 @@ func fetchFile(ctx context.Context, url, dest, wantSHA512 string, tr *transfer) 
 	// Start the bar only once the request has succeeded, so a connection
 	// failure never paints a bar it cannot finish.
 	var body io.Reader = resp.Body
-	if tr != nil {
+	if tr != nil && tr.live != nil {
+		live := tr.live
+		live.FileStart(tr.done, tr.total, tr.Label, transferTotal(tr, resp))
+		body = liveReader{src: resp.Body, bar: live}
+	} else if tr != nil {
 		bar := ui.NewProgress(tr.Label, transferTotal(tr, resp))
 		// Done("") erases the line and prints nothing, which is what is wanted
 		// on both success and failure. It also no-ops when stderr is not a
@@ -208,4 +217,18 @@ func normaliseDigest(h string) string {
 	h = strings.ToLower(strings.TrimSpace(h))
 	h = strings.TrimPrefix(h, "sha512:")
 	return h
+}
+
+// liveReader advances a shared live progress line as bytes arrive.
+type liveReader struct {
+	src io.Reader
+	bar *liveBar
+}
+
+func (c liveReader) Read(p []byte) (int, error) {
+	n, err := c.src.Read(p)
+	if n > 0 {
+		c.bar.FileBytes(int64(n))
+	}
+	return n, err
 }

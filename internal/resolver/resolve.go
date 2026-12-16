@@ -77,6 +77,8 @@ type Resolver struct {
 	cf       *curseforge.Client
 	cache    *store.Store
 	progress func(done, total int)
+	// progressItem receives (done, total, name) after each jar is identified.
+	progressItem func(done, total int, name string)
 	// mcVersion and loader restrict version selection during slug probing.
 	// They are empty for plain identification.
 	mcVersion string
@@ -96,18 +98,22 @@ type Options struct {
 	Cache      *store.Store
 	// Progress receives (done, total) updates.
 	Progress func(done, total int)
+	// ProgressItem receives (done, total, name) updates, where name is the
+	// identified title or, failing that, the jar file name.
+	ProgressItem func(done, total int, name string)
 }
 
 // New builds a Resolver.
 func New(opts Options) *Resolver {
 	var mu sync.Mutex
 	return &Resolver{
-		mr:         opts.Modrinth,
-		cf:         opts.CurseForge,
-		cache:      opts.Cache,
-		progress:   opts.Progress,
-		versions:   map[string][]modrinth.Version{},
-		versionsMu: &mu,
+		mr:           opts.Modrinth,
+		cf:           opts.CurseForge,
+		cache:        opts.Cache,
+		progress:     opts.Progress,
+		progressItem: opts.ProgressItem,
+		versions:     map[string][]modrinth.Version{},
+		versionsMu:   &mu,
 	}
 }
 
@@ -119,14 +125,15 @@ func New(opts Options) *Resolver {
 // share across scopes.
 func (r *Resolver) ForInstance(mcVersion, loader string) *Resolver {
 	return &Resolver{
-		mr:         r.mr,
-		cf:         r.cf,
-		cache:      r.cache,
-		progress:   r.progress,
-		mcVersion:  mcVersion,
-		loader:     loader,
-		versions:   r.versions,
-		versionsMu: r.versionsMu,
+		mr:           r.mr,
+		cf:           r.cf,
+		cache:        r.cache,
+		progress:     r.progress,
+		progressItem: r.progressItem,
+		mcVersion:    mcVersion,
+		loader:       loader,
+		versions:     r.versions,
+		versionsMu:   r.versionsMu,
 	}
 }
 
@@ -159,6 +166,9 @@ func (r *Resolver) ResolveAll(ctx context.Context, cands []Candidate) []Result {
 			done++
 			if r.progress != nil {
 				r.progress(done, len(cands))
+			}
+			if r.progressItem != nil {
+				r.progressItem(done, len(cands), candidateName(res))
 			}
 			mu.Unlock()
 		}(i, c)
@@ -1073,3 +1083,19 @@ func itoa(n int) string {
 
 // HashOf is a convenience re-export so callers need not import hashutil.
 func HashOf(path string) (string, error) { return hashutil.SHA1File(path) }
+
+// candidateName names an identified jar for progress output.
+func candidateName(res Result) string {
+	if res.Resolution.Title != "" {
+		return res.Resolution.Title
+	}
+	if res.Candidate.Meta != nil && res.Candidate.Meta.Name != "" {
+		return res.Candidate.Meta.Name
+	}
+	return res.Candidate.FileName
+}
+
+// SetProgressItem sets the per-jar progress callback on this resolver.
+func (r *Resolver) SetProgressItem(fn func(done, total int, name string)) {
+	r.progressItem = fn
+}

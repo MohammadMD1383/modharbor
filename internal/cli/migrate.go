@@ -114,7 +114,6 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 				AllowDowngrade: allowDowngrade,
 				Include:        include,
 				Exclude:        exclude,
-				OnProgress:     migrateProgress(dryRun),
 			}
 
 			if !dryRun && !yes && !yesToAll && interactive() {
@@ -124,8 +123,10 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 				// asked, and answering "no" changed nothing back.
 				previewOpts := opts
 				previewOpts.DryRun = true
-				previewOpts.OnProgress = migrateProgress(true)
-				preview, err := eng.Run(cmd.Context(), src, dst, previewOpts)
+				preview, err := runPlanning(func(progress func(int, int, migrate.Result)) (*migrate.Report, error) {
+					previewOpts.OnProgress = progress
+					return eng.Run(cmd.Context(), src, dst, previewOpts)
+				})
 				if err != nil {
 					return fail("%v", err)
 				}
@@ -136,10 +137,12 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 					ui.Info("nothing was changed")
 					return nil
 				}
-				opts.OnProgress = migrateProgress(false)
 			}
 
-			rep, err := eng.Run(cmd.Context(), src, dst, opts)
+			rep, err := runPlanning(func(progress func(int, int, migrate.Result)) (*migrate.Report, error) {
+				opts.OnProgress = progress
+				return eng.Run(cmd.Context(), src, dst, opts)
+			})
 			if err != nil {
 				return fail("%v", err)
 			}
@@ -184,17 +187,37 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 // withConfigs enables the optional config-directory carry-over.
 var withConfigs bool
 
-// migrateProgress renders a live task list while the plan is computed.
-func migrateProgress(dryRun bool) func(int, int, migrate.Result) {
+// runPlanning runs one engine pass with a "planning" spinner, and always stops
+// the spinner before it returns, whether the pass succeeded, failed, or found
+// no mods at all. Callers therefore never render output or ask a question
+// while a spinner is still redrawing its line.
+//
+// The spinner used to be started by migrateProgress as soon as the progress
+// callback was built, and only stopped by that callback on done == total.
+// The engine never calls OnProgress, so nothing ever stopped it: the spinner
+// built for the options kept animating through the preview and kept erasing
+// the "Apply these changes?" prompt, and each later pass started one more.
+func runPlanning(pass func(progress func(int, int, migrate.Result)) (*migrate.Report, error)) (*migrate.Report, error) {
+	sp := startPlanning()
+	defer sp.Done("")
+	var progress func(int, int, migrate.Result)
+	if sp != nil {
+		progress = func(done, total int, r migrate.Result) {
+			if total > 0 {
+				sp.Update("planning %d/%d", done, total)
+			}
+		}
+	}
+	return pass(progress)
+}
+
+// startPlanning starts the planning spinner, or returns nil when progress
+// output is disabled.
+func startPlanning() *ui.Spinner {
 	if flagQuiet || flagJSON {
 		return nil
 	}
-	sp := ui.NewSpinner("planning").Start()
-	return func(done, total int, r migrate.Result) {
-		if done == total {
-			sp.Done("")
-		}
-	}
+	return ui.NewSpinner("planning").Start()
 }
 
 // tallyJSON is the machine-readable form of a migration's outcome counts.

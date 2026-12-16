@@ -80,9 +80,11 @@ everything, or --dry-run to see the list first.
 			// current and the command would report an empty run.
 			planOpts := opts
 			planOpts.DryRun = true
-			planOpts.OnProgress = migrateProgress(true)
 
-			plan, err := eng.Run(cmd.Context(), inst, inst, planOpts)
+			plan, err := runPlanning(func(progress func(int, int, migrate.Result)) (*migrate.Report, error) {
+				planOpts.OnProgress = progress
+				return eng.Run(cmd.Context(), inst, inst, planOpts)
+			})
 			if err != nil {
 				return fail("%v", err)
 			}
@@ -154,8 +156,10 @@ everything, or --dry-run to see the list first.
 				// would happen, not whether anything has happened yet.
 				planOpts = opts
 				planOpts.DryRun = true
-				planOpts.OnProgress = migrateProgress(true)
-				if _, err := eng.Run(cmd.Context(), inst, inst, planOpts); err != nil {
+				if _, err := runPlanning(func(progress func(int, int, migrate.Result)) (*migrate.Report, error) {
+					planOpts.OnProgress = progress
+					return eng.Run(cmd.Context(), inst, inst, planOpts)
+				}); err != nil {
 					return fail("%v", err)
 				}
 			}
@@ -164,8 +168,10 @@ everything, or --dry-run to see the list first.
 			// The summary is built from this report because it is the only one
 			// describing a filesystem that actually changed.
 			applyOpts := opts
-			applyOpts.OnProgress = migrateProgress(false)
-			rep, err := eng.Run(cmd.Context(), inst, inst, applyOpts)
+			rep, err := runPlanning(func(progress func(int, int, migrate.Result)) (*migrate.Report, error) {
+				applyOpts.OnProgress = progress
+				return eng.Run(cmd.Context(), inst, inst, applyOpts)
+			})
 			if err != nil {
 				return fail("%v", err)
 			}

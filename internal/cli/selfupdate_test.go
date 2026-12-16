@@ -190,8 +190,16 @@ func TestSelfUpdateInstallsTheArchiveForThisPlatform(t *testing.T) {
 			t.Errorf("mode = %o, want 750 preserved", fi.Mode().Perm())
 		}
 	}
+	// On Windows the replaced executable stays as <exe>.old until the next run.
+	wantFiles := 1
+	if runtime.GOOS == "windows" {
+		wantFiles = 2
+		if got := readFile(t, exe+".old"); got != "OLD-BINARY" {
+			t.Errorf(".old = %q, want the previous binary", got)
+		}
+	}
 	entries, _ := os.ReadDir(filepath.Dir(exe))
-	if len(entries) != 1 {
+	if len(entries) != wantFiles {
 		t.Errorf("leftover files in install dir: %v", entries)
 	}
 }

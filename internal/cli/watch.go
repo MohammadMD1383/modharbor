@@ -180,9 +180,7 @@ func watchCycle(ctx context.Context, a *app.App, inst *instance.Info) (*watchCyc
 	// scanInstance animates its own spinner while identifying jars, so this one
 	// covers only the planning pass. Done("") clears the line without printing,
 	// which keeps a changed cycle from being drawn over.
-	sp := ui.NewSpinner(fmt.Sprintf("Checking %d mods for updates", len(rows))).Start()
 	plan, err := planUpdates(ctx, a, inst, rows, outcmdOptions{})
-	sp.Done("")
 	if err != nil {
 		return nil, err
 	}

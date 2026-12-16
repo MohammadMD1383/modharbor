@@ -114,9 +114,23 @@ func (s *watchStub) handle(w http.ResponseWriter, r *http.Request) {
 			TotalHits: 1,
 		})
 
+	case strings.HasPrefix(p, "/data/"):
+		// A published jar carrying the fixture's mod id, so a name match
+		// can be corroborated by mod id.
+		_, _ = w.Write(watchPublishedJar())
+
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
+}
+
+func watchPublishedJar() []byte {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, _ := zw.Create("fabric.mod.json")
+	_, _ = w.Write([]byte(`{"schemaVersion":1,"id":"` + watchFixtureMod + `","version":"` + watchFixtureVersion + `","name":"Sodium"}`))
+	_ = zw.Close()
+	return buf.Bytes()
 }
 
 // versions applies the game-version and loader filters the real API applies, so

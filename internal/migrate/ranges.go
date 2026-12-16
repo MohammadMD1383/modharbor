@@ -122,11 +122,25 @@ func LoaderProblem(path string, inst *instance.Info) string {
 // is a scratch directory owned by the caller.
 func (e *Engine) reconcileRanges(ctx context.Context, results []Result, src, dst *instance.Info, opts Options, jars string) {
 	plan := make([]planJar, len(results))
+	toCheck := 0
+	for i := range results {
+		if changes(results[i]) && results[i].DownloadURL != "" {
+			toCheck++
+		}
+	}
+	checked := 0
 	for i := range results {
 		r := &results[i]
 		switch {
 		case changes(*r) && r.DownloadURL != "":
-			path, err := e.fetchJar(ctx, jars, r.DownloadURL, r.SHA1, r.ExpectedSHA512)
+			if e.runProgress != nil {
+				e.runProgress.Step(PhaseChecking, checked, toCheck, r.Title)
+			}
+			path, err := e.fetchJar(observeDownload(ctx, e.runProgress, checked, toCheck, r.Title, false), jars, r.DownloadURL, r.SHA1, r.ExpectedSHA512)
+			checked++
+			if e.runProgress != nil {
+				e.runProgress.Step(PhaseChecking, checked, toCheck, r.Title)
+			}
 			if err != nil {
 				// materialize downloads it again and reports the failure.
 				continue

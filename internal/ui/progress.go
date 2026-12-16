@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -19,6 +20,35 @@ type Spinner struct {
 	stop   chan struct{}
 	done   chan struct{}
 	once   sync.Once
+}
+
+// spinnerTerminal reports whether w is a terminal the spinner may draw on.
+// Tests replace it to animate on a fake terminal.
+var spinnerTerminal = IsTerminalFile
+
+// activeSpinners counts the spinners that are currently animating, so callers
+// and tests can tell whether a spinner is still drawing over other output.
+var activeSpinners atomic.Int32
+
+// ActiveSpinners reports how many spinners are animating right now.
+func ActiveSpinners() int { return int(activeSpinners.Load()) }
+
+// activeTaskBars counts the live progress lines currently on screen.
+var activeTaskBars atomic.Int32
+
+// ActiveLiveLines reports how many spinners or progress lines are currently
+// drawn and could redraw over later output.
+func ActiveLiveLines() int { return int(activeSpinners.Load() + activeTaskBars.Load()) }
+
+// SetSpinnerTerminalForTest overrides terminal detection for spinners and
+// returns a function that restores the previous behaviour.
+func SetSpinnerTerminalForTest(fn func(io.Writer) bool) func() {
+	prev := spinnerTerminal
+	if fn == nil {
+		fn = IsTerminalFile
+	}
+	spinnerTerminal = fn
+	return func() { spinnerTerminal = prev }
 }
 
 var spinnerFrames = []rune{'⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'}
@@ -39,11 +69,13 @@ func (s *Spinner) Start() *Spinner {
 	if s == nil {
 		return s
 	}
-	if !ColorEnabled() || !IsTerminalFile(s.w) {
+	if !ColorEnabled() || !spinnerTerminal(s.w) {
 		close(s.done)
 		return s
 	}
+	activeSpinners.Add(1)
 	go func() {
+		defer activeSpinners.Add(-1)
 		defer close(s.done)
 		i := 0
 		t := time.NewTicker(85 * time.Millisecond)
@@ -101,7 +133,7 @@ func (s *Spinner) Stop() {
 			close(s.stop)
 			<-s.done
 		}
-		if ColorEnabled() && IsTerminalFile(s.w) {
+		if ColorEnabled() && spinnerTerminal(s.w) {
 			_, _ = fmt.Fprintf(s.w, "\r\033[2K")
 		}
 	})

@@ -246,6 +246,22 @@ func (f *fakeMR) addMod(id, slug, title, mcVersion, versionNumber, loader string
 	return file
 }
 
+// registerJarHash makes the fake provider know the jar at path by hash, the
+// way Modrinth knows a published file, and maps it to the project's newest
+// registered version.
+func (f *fakeMR) registerJarHash(t *testing.T, path, project string) {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vs := f.versions[project]
+	if len(vs) == 0 {
+		t.Fatalf("project %s has no versions", project)
+	}
+	f.byHash[hashutil.SHA1Bytes(b)] = vs[len(vs)-1]
+}
+
 func newEngine(t *testing.T, f *fakeMR) *Engine {
 	t.Helper()
 	eng, _ := newEngineWithStore(t, f)
@@ -277,6 +293,7 @@ func TestDryRunLeavesFilesystemUntouched(t *testing.T) {
 	// Source jar whose bytes exactly match the fake provider's file, so hash
 	// lookup succeeds.
 	writeJar(t, src.ModsDirOrDefault(), "sodium-fabric-0.9.1.jar", "sodium", "0.9.1")
+	f.registerJarHash(t, filepath.Join(src.ModsDirOrDefault(), "sodium-fabric-0.9.1.jar"), "sodium")
 
 	eng := newEngine(t, f)
 	rep, err := eng.Run(context.Background(), src, dst, Options{DryRun: true, CopyUnknown: false})
@@ -308,6 +325,7 @@ func TestKeepWhenTargetAlreadyHasExactFile(t *testing.T) {
 	dst := makeInstance(t, root, "26.3-fabric-mod", "26.3", instance.TypeFabric)
 
 	writeJar(t, src.ModsDirOrDefault(), "sodium-old.jar", "sodium", "0.9.1")
+	f.registerJarHash(t, filepath.Join(src.ModsDirOrDefault(), "sodium-old.jar"), "sodium")
 	// Write the provider's exact bytes into the destination.
 	if err := os.WriteFile(filepath.Join(dst.ModsDirOrDefault(), file.Filename), []byte(strings.Repeat("x", 64)), 0o644); err != nil {
 		t.Fatal(err)
@@ -398,8 +416,10 @@ func TestReplaceWhenTargetHasOlderDifferentFile(t *testing.T) {
 	dst := makeInstance(t, root, "26.3-fabric-mod", "26.3", instance.TypeFabric)
 
 	writeJar(t, src.ModsDirOrDefault(), "sodium-old.jar", "sodium", "0.9.1")
+	f.registerJarHash(t, filepath.Join(src.ModsDirOrDefault(), "sodium-old.jar"), "sodium")
 	// Destination has a different build of the same project.
 	writeJar(t, dst.ModsDirOrDefault(), "sodium-stale.jar", "sodium", "0.9.0")
+	f.registerJarHash(t, filepath.Join(dst.ModsDirOrDefault(), "sodium-stale.jar"), "sodium")
 
 	eng, st := newEngineWithStore(t, f)
 	for _, dir := range []string{src.ModsDirOrDefault(), dst.ModsDirOrDefault()} {
@@ -440,6 +460,7 @@ func TestRealMigrationWritesAndVerifiesChecksum(t *testing.T) {
 	src := makeInstance(t, root, "26.2-fabric-mod", "26.2", instance.TypeFabric)
 	dst := makeInstance(t, root, "26.3-fabric-mod", "26.3", instance.TypeFabric)
 	writeJar(t, src.ModsDirOrDefault(), "sodium-old.jar", "sodium", "0.9.1")
+	f.registerJarHash(t, filepath.Join(src.ModsDirOrDefault(), "sodium-old.jar"), "sodium")
 
 	rep, err := newEngine(t, f).Run(context.Background(), src, dst, Options{})
 	if err != nil {
@@ -475,6 +496,7 @@ func TestChecksumMismatchIsRejected(t *testing.T) {
 	src := makeInstance(t, root, "26.2-fabric-mod", "26.2", instance.TypeFabric)
 	dst := makeInstance(t, root, "26.3-fabric-mod", "26.3", instance.TypeFabric)
 	writeJar(t, src.ModsDirOrDefault(), "sodium-old.jar", "sodium", "0.9.1")
+	f.registerJarHash(t, filepath.Join(src.ModsDirOrDefault(), "sodium-old.jar"), "sodium")
 
 	if _, err := newEngine(t, f).Run(context.Background(), src, dst, Options{}); err == nil {
 		t.Fatal("expected a checksum mismatch error")
@@ -499,6 +521,7 @@ func TestIncludeExcludeFilters(t *testing.T) {
 	src := makeInstance(t, root, "26.2-fabric-mod", "26.2", instance.TypeFabric)
 	dst := makeInstance(t, root, "26.3-fabric-mod", "26.3", instance.TypeFabric)
 	writeJar(t, src.ModsDirOrDefault(), "sodium-old.jar", "sodium", "0.9.1")
+	f.registerJarHash(t, filepath.Join(src.ModsDirOrDefault(), "sodium-old.jar"), "sodium")
 	writeJar(t, src.ModsDirOrDefault(), "zoomify-old.jar", "zoomify", "2.16.0")
 
 	rep, err := newEngine(t, f).Run(context.Background(), src, dst, Options{

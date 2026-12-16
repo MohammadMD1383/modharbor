@@ -47,6 +47,7 @@ modharbor [command]
 | [`rollback`](modharbor_rollback.md) | Restore the mods replaced by the last migrate or update |
 | [`scan`](modharbor_scan.md) | Identify every mod in an instance |
 | [`search`](modharbor_search.md) | Search Modrinth |
+| [`self-update`](modharbor_self-update.md) | Update modharbor itself to the latest GitHub release |
 | [`unlink`](modharbor_unlink.md) | Remove a manual link so automatic identification resumes |
 | [`update`](modharbor_update.md) | Update installed mods to their newest compatible version |
 | [`version`](modharbor_version.md) | Print version information |

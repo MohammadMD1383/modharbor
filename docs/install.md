@@ -30,7 +30,7 @@ inside is `modharbor.exe`.
 
 ```sh
 # pick your platform: linux_amd64, linux_arm64, darwin_amd64, darwin_arm64
-VERSION=0.3.0
+VERSION=0.4.0
 curl -LO https://github.com/MohammadMD1383/modharbor/releases/download/v$VERSION/modharbor_${VERSION}_linux_amd64.tar.gz
 tar xzf modharbor_${VERSION}_linux_amd64.tar.gz modharbor
 sudo install modharbor /usr/local/bin/
@@ -42,8 +42,8 @@ regardless of its libc.
 ## Debian/Ubuntu and Fedora/openSUSE packages
 
 ```sh
-sudo apt install ./modharbor_0.3.0_linux_amd64.deb   # Debian, Ubuntu
-sudo dnf install ./modharbor_0.3.0_linux_amd64.rpm   # Fedora, RHEL, openSUSE
+sudo apt install ./modharbor_0.4.0_linux_amd64.deb   # Debian, Ubuntu
+sudo dnf install ./modharbor_0.4.0_linux_amd64.rpm   # Fedora, RHEL, openSUSE
 ```
 
 Both install `/usr/bin/modharbor` plus the licence, README and changelog under
@@ -81,7 +81,7 @@ shasum -a 256 --ignore-missing -c checksums.txt # macOS
 On Windows:
 
 ```powershell
-Get-FileHash .\modharbor_0.3.0_windows_amd64.zip -Algorithm SHA256
+Get-FileHash .\modharbor_0.4.0_windows_amd64.zip -Algorithm SHA256
 ```
 
 and compare the hash with the matching line of `checksums.txt`.

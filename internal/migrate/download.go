@@ -27,6 +27,24 @@ var httpClient = &http.Client{
 	},
 }
 
+// downloadObserver watches one download: start is called once the response
+// has arrived, with its Content-Length (0 or -1 when unknown), and add is
+// called with the size of every chunk read.
+type downloadObserver struct {
+	start func(size int64)
+	add   func(n int64)
+}
+
+type downloadObserverKey struct{}
+
+// withDownloadObserver attaches obs to ctx for downloadTo.
+func withDownloadObserver(ctx context.Context, obs *downloadObserver) context.Context {
+	if obs == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, downloadObserverKey{}, obs)
+}
+
 // downloadTo fetches url into destPath, streaming to a temporary file and
 // renaming only after the digest checks out. A partially written jar is never
 // left behind where the loader could try to load it.
@@ -59,7 +77,20 @@ func downloadTo(ctx context.Context, url, destPath, expectSHA512, _ string) erro
 	defer os.Remove(tmpName)
 
 	h512 := sha512.New()
-	multi := io.MultiWriter(tmp, h512)
+	var dst io.Writer = tmp
+	if obs, _ := ctx.Value(downloadObserverKey{}).(*downloadObserver); obs != nil {
+		if obs.start != nil {
+			size := resp.ContentLength
+			if size < 0 {
+				size = 0
+			}
+			obs.start(size)
+		}
+		if obs.add != nil {
+			dst = &observingWriter{w: tmp, add: obs.add}
+		}
+	}
+	multi := io.MultiWriter(dst, h512)
 	if _, err := io.Copy(multi, resp.Body); err != nil {
 		tmp.Close()
 		return fmt.Errorf("downloading %s: %w", filepath.Base(destPath), err)
@@ -183,4 +214,18 @@ func normalise(h string) string {
 	h = strings.TrimPrefix(h, "sha512:")
 	h = strings.TrimPrefix(h, "sha1:")
 	return h
+}
+
+// observingWriter counts the bytes written through it.
+type observingWriter struct {
+	w   io.Writer
+	add func(int64)
+}
+
+func (o *observingWriter) Write(b []byte) (int, error) {
+	n, err := o.w.Write(b)
+	if n > 0 {
+		o.add(int64(n))
+	}
+	return n, err
 }

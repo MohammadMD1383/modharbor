@@ -66,6 +66,7 @@ nav:
   - Home: index.md
   - Getting started:
       - Installation: install.md
+      - Updating modharbor: self-update.md
       - Quick start: quickstart.md
   - Guides:
       - Concepts: concepts.md
@@ -104,6 +105,7 @@ nav:
       - rollback: reference/commands/modharbor_rollback.md
       - scan: reference/commands/modharbor_scan.md
       - search: reference/commands/modharbor_search.md
+      - self-update: reference/commands/modharbor_self-update.md
       - unlink: reference/commands/modharbor_unlink.md
       - update: reference/commands/modharbor_update.md
       - version: reference/commands/modharbor_version.md

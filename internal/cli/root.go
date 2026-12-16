@@ -180,6 +180,7 @@ Start here:
 		newConfigCmd(),
 		newCompletionCmd(),
 		newVersionCmd(),
+		newSelfUpdateCmd(),
 	)
 	return root
 }

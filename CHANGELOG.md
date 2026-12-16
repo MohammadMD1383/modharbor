@@ -11,6 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`modharbor self-update`.** Downloads a GitHub release of modharbor for
+  the current OS and architecture, verifies its SHA-256 against
+  `checksums.txt`, and replaces the running binary atomically while keeping
+  its permissions. `--check` reports whether a newer release exists (exit 0
+  when up to date, 1 when one is available), `--version vX.Y.Z` installs a
+  specific release, `--yes` skips the confirmation, and `--json` is
+  supported. Development builds require `--version`. Binaries managed by
+  Homebrew, Scoop, pacman/AUR or `go install` are left alone and the
+  matching upgrade command is printed, unless `--force` is given.
+  `GITHUB_TOKEN` is used when set.
+
 - **Live progress for long commands.** A single line on stderr shows the
   phase (`identifying`, `planning`, `checking`, `downloading`,
   `installing`, `resolving`, `importing`), a bar with mods done out of the
@@ -22,6 +33,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--no-color`, and in CI.
 
 ### Fixed
+
+- **A private mod could be identified as an unrelated Modrinth project with
+  the same name.** A locally built `moretools-1.3.0+26.4.jar` (mod id
+  `more-tools`) was matched to "More Tools (Polymer)" through the slug
+  `more-tools`, and `doctor` warned that "More Tools (Polymer) has no build
+  for MC 26.4". Slug, name and file-name matches are now accepted only with
+  positive evidence: a published file with the same name and size, the same
+  version with a matching size, or the same mod id inside a published jar.
+  Target jars indexed by `migrate` are now resolved with their size, and
+  cached heuristic matches from older versions are resolved again and dropped
+  when they no longer hold. Unidentified jars are treated as local mods and
+  are never updated on the strength of an uncorroborated match.
 
 - **`migrate` looked frozen on "planning" in a terminal, and the
   "Apply these changes?" question was invisible.** The planning spinner was

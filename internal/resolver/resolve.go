@@ -18,6 +18,9 @@ import (
 	"archive/zip"
 	"context"
 	"errors"
+	"io"
+	"net/http"
+	"os"
 	"regexp"
 	"sort"
 	"strings"
@@ -28,6 +31,7 @@ import (
 	"github.com/MohammadMD1383/modharbor/internal/provider/curseforge"
 	"github.com/MohammadMD1383/modharbor/internal/provider/modrinth"
 	"github.com/MohammadMD1383/modharbor/internal/store"
+	"github.com/MohammadMD1383/modharbor/internal/version"
 )
 
 // Method names the strategy that produced a resolution.
@@ -88,7 +92,9 @@ type Resolver struct {
 	// checks, keyed by project id. It is a pointer so scoped resolvers can
 	// share it without copying a mutex.
 	versionsMu *sync.Mutex
-	versions   map[string][]modrinth.Version
+	// remoteIDs memoises mod ids read from downloaded published jars.
+	remoteIDs map[string][]string
+	versions  map[string][]modrinth.Version
 }
 
 // Options configures a Resolver.
@@ -177,6 +183,20 @@ func (r *Resolver) ResolveAll(ctx context.Context, cands []Candidate) []Result {
 	return results
 }
 
+// trustedCachedMethod reports whether a cached identification may be reused
+// without checking it again. Hash matches are exact and manual links are the
+// user's own choice. Slug, name and file-name matches depend on heuristics
+// that have been tightened over time (and on the Minecraft version, which the
+// cache does not record), so they are resolved again; the lookups involved are
+// cheap and themselves cached.
+func TrustedCachedMethod(method string) bool {
+	switch method {
+	case MethodHash, MethodManual, MethodCurseForge:
+		return true
+	}
+	return false
+}
+
 // Resolve identifies a single jar.
 func (r *Resolver) Resolve(ctx context.Context, c Candidate) Result {
 	res := Result{Candidate: c}
@@ -189,14 +209,26 @@ func (r *Resolver) Resolve(ctx context.Context, c Candidate) Result {
 		}
 	}
 
+	staleHeuristic := false
 	if c.SHA1 != "" && r.cache != nil {
 		if prev, ok := r.cache.Lookup(c.SHA1); ok && prev.Method != "" && prev.ProjectID != "" {
-			// Reuse a cached resolution, but refresh the source file name.
-			prev.SourceFile = c.FileName
-			res.Resolution = prev
-			return res
+			if TrustedCachedMethod(prev.Method) {
+				// Reuse a cached resolution, but refresh the source file name.
+				prev.SourceFile = c.FileName
+				res.Resolution = prev
+				return res
+			}
+			// A cached heuristic match (slug, name, file name) is resolved
+			// again. If it no longer holds, the stale entry is dropped so
+			// offline scans and the migrate target index stop reporting it.
+			staleHeuristic = true
 		}
 	}
+	defer func() {
+		if staleHeuristic && res.Resolution.ProjectID == "" {
+			r.cache.Forget(c.SHA1)
+		}
+	}()
 
 	// 1. Exact hash lookup.
 	if v := r.byHash(ctx, c); v != nil {
@@ -533,29 +565,54 @@ func (r *Resolver) versionCorroborated(ctx context.Context, c Candidate, proj *m
 		return false
 	}
 
-	want := normaliseVersion(local)
-	core := numericCore(local)
-
-	var sameCore []modrinth.Version
-	for _, v := range versions {
-		if want != "" && normaliseVersion(v.VersionNumber) == want {
-			sameCore = append(sameCore, v)
-			continue
+	// Positive evidence only. A name or slug match is accepted when:
+	//
+	//  1. some published file has the jar's exact file name, and its size
+	//     agrees with the jar (or a size is unknown), or
+	//  2. the jar's version matches a published version and the sizes agree.
+	//
+	// Anything else is rejected. Before, a project that never published the
+	// jar's version was accepted for lack of contrary evidence, and a
+	// candidate without a size skipped the size check. indexTarget resolved
+	// target jars without their size, so a private More Tools 1.3.0 jar was
+	// matched to the unrelated "More Tools (Polymer)" project and cached for
+	// the rest of the run, and doctor then reported "More Tools (Polymer) has
+	// no build for MC 26.4".
+	localFile := strings.ToLower(strings.TrimSpace(c.FileName))
+	if localFile != "" {
+		for _, v := range versions {
+			for _, f := range v.Files {
+				if strings.ToLower(f.Filename) != localFile {
+					continue
+				}
+				if c.Size <= 0 || f.Size <= 0 || sizesAgree(c.Size, f.Size) {
+					return true
+				}
+			}
 		}
-		if core != "" && numericCore(v.VersionNumber) == core {
-			sameCore = append(sameCore, v)
-		}
-	}
-	if len(sameCore) == 0 {
-		// The project never published this exact version, which is normal
-		// for mirror-sourced jars where upstream renumbered.
-		return true
 	}
 
 	if c.Size <= 0 {
-		return true
+		return false
 	}
-	for _, v := range sameCore {
+	want := normaliseVersion(local)
+	core := numericCore(local)
+	for _, v := range versions {
+		same := want != "" && normaliseVersion(v.VersionNumber) == want
+		if !same && core != "" && numericCore(v.VersionNumber) == core {
+			same = true
+		}
+		// MC-first numbering ("mc26.2-3.7.1") carries the mod version as a
+		// suffix; versionPlausible treats that as the same version too.
+		if !same && want != "" {
+			got := normaliseVersion(v.VersionNumber)
+			if strings.Contains(got, want) || strings.Contains(want, got) {
+				same = true
+			}
+		}
+		if !same {
+			continue
+		}
 		f, ok := v.PrimaryFile()
 		if !ok || f.Size <= 0 {
 			continue
@@ -564,7 +621,104 @@ func (r *Resolver) versionCorroborated(ctx context.Context, c Candidate, proj *m
 			return true
 		}
 	}
+	return r.modIDCorroborated(ctx, c, proj, versions)
+}
+
+// modIDCorroborated downloads one published jar of proj and compares the mod
+// id inside it with the candidate's. It is the fallback for jars whose file
+// name and version do not line up with anything upstream publishes, such as
+// a mirror copy renamed by a launcher. A private mod that merely shares a
+// name with a project has its own mod id, so this rejects it.
+func (r *Resolver) modIDCorroborated(ctx context.Context, c Candidate, proj *modrinth.Project, versions []modrinth.Version) bool {
+	if c.Meta == nil || c.Meta.ModID == "" || r.mr == nil {
+		return false
+	}
+	local := strings.ToLower(strings.TrimSpace(c.Meta.ModID))
+
+	ordered := append([]modrinth.Version(nil), versions...)
+	sortVersionsNewestFirst(ordered)
+	want := normaliseVersion(c.Meta.Version)
+	pick := -1
+	for i, v := range ordered {
+		got := normaliseVersion(v.VersionNumber)
+		if want != "" && (got == want || strings.Contains(got, want)) {
+			pick = i
+			break
+		}
+	}
+	if pick < 0 && len(ordered) > 0 {
+		pick = 0
+	}
+	if pick < 0 {
+		return false
+	}
+	f, ok := ordered[pick].PrimaryFile()
+	if !ok || f.URL == "" || f.Size > maxCorroborationDownload {
+		return false
+	}
+	url, err := r.mr.CDNURL(ctx, f)
+	if err != nil || url == "" {
+		url = f.URL
+	}
+	ids, ok := r.remoteModIDs(ctx, url)
+	if !ok {
+		return false
+	}
+	for _, id := range ids {
+		if strings.EqualFold(strings.TrimSpace(id), local) {
+			return true
+		}
+	}
 	return false
+}
+
+// maxCorroborationDownload caps the jar downloaded to read a mod id.
+const maxCorroborationDownload = 64 << 20
+
+func (r *Resolver) remoteModIDs(ctx context.Context, url string) ([]string, bool) {
+	r.versionsMu.Lock()
+	if r.remoteIDs == nil {
+		r.remoteIDs = map[string][]string{}
+	}
+	if ids, ok := r.remoteIDs[url]; ok {
+		r.versionsMu.Unlock()
+		return ids, len(ids) > 0
+	}
+	r.versionsMu.Unlock()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, false
+	}
+	req.Header.Set("User-Agent", version.UserAgent())
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return nil, false
+	}
+	tmp, err := os.CreateTemp("", "modharbor-corroborate-*.jar")
+	if err != nil {
+		return nil, false
+	}
+	name := tmp.Name()
+	defer os.Remove(name)
+	_, err = io.Copy(tmp, io.LimitReader(resp.Body, maxCorroborationDownload))
+	tmp.Close()
+	if err != nil {
+		return nil, false
+	}
+	meta, err := modmeta.Read(name)
+	if err != nil || meta == nil || meta.ModID == "" {
+		return nil, false
+	}
+	ids := []string{meta.ModID}
+	r.versionsMu.Lock()
+	r.remoteIDs[url] = ids
+	r.versionsMu.Unlock()
+	return ids, true
 }
 
 // sizesAgree reports whether two file sizes are plausibly the same artifact.

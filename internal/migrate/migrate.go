@@ -383,7 +383,7 @@ func (e *Engine) indexTarget(ctx context.Context, dst *instance.Info, files []st
 		}
 		// Prefer a cached resolution, else resolve now.
 		if entry.SHA1 != "" {
-			if prev, ok := e.cache.Lookup(entry.SHA1); ok && prev.ProjectID != "" {
+			if prev, ok := e.cache.Lookup(entry.SHA1); ok && prev.ProjectID != "" && resolver.TrustedCachedMethod(prev.Method) {
 				entry.ProjectID = prev.ProjectID
 				entry.VersionID = prev.VersionID
 				entry.VersionNumber = prev.VersionNumber
@@ -393,8 +393,14 @@ func (e *Engine) indexTarget(ctx context.Context, dst *instance.Info, files []st
 			}
 		}
 		if entry.SHA1 != "" {
+			// Size feeds the corroboration of name and slug matches; without
+			// it a same-named stranger's project could be accepted.
+			var size int64
+			if fi, err := os.Stat(f); err == nil {
+				size = fi.Size()
+			}
 			if r := e.res.ForInstance(dst.MCVersion, loaderName(dst.Type)).Resolve(ctx, resolver.Candidate{
-				Path: f, FileName: base, SHA1: entry.SHA1,
+				Path: f, FileName: base, SHA1: entry.SHA1, Size: size,
 				Meta: entry.Meta, CurseForgeID: entry.CurseForgeID, CurseForgeName: entry.CurseForgeName,
 			}); r.Resolution.ProjectID != "" {
 				entry.ProjectID = r.Resolution.ProjectID

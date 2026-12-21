@@ -1,0 +1,56 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/instances.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Every instance modharbor found.",
+  "properties": {
+    "instances": {
+      "items": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "launcher": {
+            "type": "string"
+          },
+          "loader": {
+            "type": "string"
+          },
+          "loaderVersion": {
+            "type": "string"
+          },
+          "mcVersion": {
+            "type": "string"
+          },
+          "mods": {
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "loader",
+          "mcVersion",
+          "mods",
+          "path"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "instances"
+  ],
+  "title": "modharbor instances --json",
+  "type": "object"
+}

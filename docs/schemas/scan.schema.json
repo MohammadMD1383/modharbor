@@ -1,0 +1,137 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/scan.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Every jar in an instance's mods folder and how it was identified.",
+  "properties": {
+    "duplicates": {
+      "items": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "modId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "files",
+          "modId"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "identified": {
+      "type": "integer"
+    },
+    "instance": {
+      "type": "string"
+    },
+    "loader": {
+      "type": "string"
+    },
+    "mcVersion": {
+      "type": "string"
+    },
+    "mods": {
+      "items": {
+        "properties": {
+          "confidence": {
+            "type": "number"
+          },
+          "corrupt": {
+            "type": "boolean"
+          },
+          "dependencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "file": {
+            "type": "string"
+          },
+          "loader": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "modId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "sha1": {
+            "type": "string"
+          },
+          "side": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "confidence",
+          "file",
+          "method",
+          "sha1",
+          "size"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "total": {
+      "type": "integer"
+    },
+    "unresolved": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "identified",
+    "instance",
+    "loader",
+    "mcVersion",
+    "mods",
+    "total",
+    "unresolved"
+  ],
+  "title": "modharbor scan, list --json",
+  "type": "object"
+}

@@ -1,0 +1,66 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/link.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The identity a jar was pinned to.",
+  "properties": {
+    "confidence": {
+      "type": "number"
+    },
+    "filename": {
+      "type": "string"
+    },
+    "instanceId": {
+      "type": "string"
+    },
+    "method": {
+      "type": "string"
+    },
+    "modIds": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "projectId": {
+      "type": "string"
+    },
+    "provider": {
+      "type": "string"
+    },
+    "resolvedAt": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "sha1": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "sourceFile": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "versionId": {
+      "type": "string"
+    },
+    "versionNumber": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "sha1"
+  ],
+  "title": "modharbor link --json",
+  "type": "object"
+}

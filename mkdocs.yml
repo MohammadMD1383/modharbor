@@ -73,6 +73,7 @@ nav:
       - Configuration: configuration.md
       - Moving to a new Minecraft version: migrating.md
       - Modpacks (.mrpack): modpacks.md
+      - JSON output: json.md
       - Lockfile and sync: lockfile.md
       - Update notifications: notifications.md
       - Troubleshooting & FAQ: troubleshooting.md

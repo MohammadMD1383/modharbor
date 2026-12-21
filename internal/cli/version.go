@@ -24,11 +24,9 @@ func newVersionCmd() *cobra.Command {
 				return nil
 			}
 			if flagJSON {
-				return printJSON(map[string]string{
-					"version": version.Version,
-					"commit":  version.Commit,
-					"date":    version.Date,
-					"go":      version.GoVersion(),
+				return printJSON(versionInfoJSON{
+					Version: version.Version, Commit: version.Commit,
+					Date: version.Date, Go: version.GoVersion(),
 				})
 			}
 			ui.Line(version.Banner())

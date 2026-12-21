@@ -197,25 +197,16 @@ in "prism:1.21.1"; pass that to pick the instance.
 				return fail("%v\n\nSet it with `modharbor config set minecraftDir <path>`", err)
 			}
 			if flagJSON {
-				type row struct {
-					ID        string `json:"id"`
-					MCVersion string `json:"mcVersion,omitempty"`
-					Loader    string `json:"loader"`
-					LoaderVer string `json:"loaderVersion,omitempty"`
-					Mods      int    `json:"mods"`
-					Launcher  string `json:"launcher,omitempty"`
-					Path      string `json:"path"`
-				}
-				out := make([]row, 0, len(insts))
+				out := make([]instanceRowJSON, 0, len(insts))
 				for _, i := range insts {
-					out = append(out, row{
+					out = append(out, instanceRowJSON{
 						ID: i.ID, MCVersion: i.MCVersion, Loader: loaderLabel(i.Type),
 						LoaderVer: i.LoaderVersion, Mods: i.ModCount,
 						Launcher: i.Launcher, Path: i.Path,
 					})
 				}
 				sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-				return printJSON(map[string]any{"instances": out})
+				return printJSON(instancesJSON{Instances: out})
 			}
 
 			ui.Heading("Instances", a.MinecraftDir())

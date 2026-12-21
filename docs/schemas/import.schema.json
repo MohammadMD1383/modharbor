@@ -1,0 +1,55 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/import.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What importing a .mrpack installed.",
+  "properties": {
+    "dryRun": {
+      "type": "boolean"
+    },
+    "installed": {
+      "type": "integer"
+    },
+    "instance": {
+      "type": "string"
+    },
+    "mcVersion": {
+      "type": "string"
+    },
+    "mods": {
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    },
+    "overrides": {
+      "type": "integer"
+    },
+    "pack": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "skipped": {
+      "type": "integer"
+    },
+    "withOverrides": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "dryRun",
+    "installed",
+    "instance",
+    "mods",
+    "name",
+    "overrides",
+    "pack",
+    "skipped",
+    "withOverrides"
+  ],
+  "title": "modharbor import --json",
+  "type": "object"
+}

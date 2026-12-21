@@ -1,0 +1,28 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/remove.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How many jars remove matched.",
+  "properties": {
+    "dryRun": {
+      "type": "boolean"
+    },
+    "purged": {
+      "type": "boolean"
+    },
+    "removed": {
+      "type": "integer"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "dryRun",
+    "purged",
+    "removed"
+  ],
+  "title": "modharbor remove --json",
+  "type": "object"
+}

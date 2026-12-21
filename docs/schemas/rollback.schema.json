@@ -1,0 +1,65 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/rollback.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The snapshot restored, or that would be.",
+  "properties": {
+    "archived": {
+      "type": "integer"
+    },
+    "backupDir": {
+      "type": "string"
+    },
+    "dryRun": {
+      "type": "boolean"
+    },
+    "instance": {
+      "type": "string"
+    },
+    "modsDir": {
+      "type": "string"
+    },
+    "overwritten": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "removedBucketFiles": {
+      "type": "integer"
+    },
+    "restored": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "snapshot": {
+      "type": "string"
+    },
+    "snapshots": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "archived",
+    "backupDir",
+    "dryRun",
+    "instance",
+    "modsDir",
+    "removedBucketFiles",
+    "snapshots"
+  ],
+  "title": "modharbor rollback --json",
+  "type": "object"
+}

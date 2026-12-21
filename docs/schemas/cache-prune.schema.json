@@ -1,0 +1,32 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/cache-prune.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Expired entries and unused jars removed.",
+  "properties": {
+    "dryRun": {
+      "type": "boolean"
+    },
+    "jarBytesFreed": {
+      "type": "integer"
+    },
+    "jarsRemoved": {
+      "type": "integer"
+    },
+    "pruned": {
+      "type": "integer"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "dryRun",
+    "jarBytesFreed",
+    "jarsRemoved",
+    "pruned"
+  ],
+  "title": "modharbor cache prune --json",
+  "type": "object"
+}

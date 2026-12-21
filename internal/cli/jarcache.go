@@ -102,12 +102,7 @@ found under the Minecraft directory plus every instance modharbor has seen.
 			}
 
 			if flagJSON {
-				return printJSON(map[string]any{
-					"pruned":        expired,
-					"jarsRemoved":   removed,
-					"jarBytesFreed": freed,
-					"dryRun":        dryRun,
-				})
+				return printJSON(cachePruneJSON{Pruned: expired, JarsRemoved: removed, JarBytesFreed: freed, DryRun: dryRun})
 			}
 			if dryRun {
 				ui.Info("would remove %d unused %s (%s)", removed, plural(removed, "jar", "jars"), ui.HumanBytes(freed))

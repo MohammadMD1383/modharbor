@@ -1,0 +1,64 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/schedule.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The files and commands a schedule change writes or runs.",
+  "properties": {
+    "backend": {
+      "type": "string"
+    },
+    "dryRun": {
+      "type": "boolean"
+    },
+    "name": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "steps": {
+      "items": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "argv": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "content": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "backend",
+    "dryRun",
+    "name",
+    "steps"
+  ],
+  "title": "modharbor schedule install, schedule remove --json",
+  "type": "object"
+}

@@ -116,11 +116,9 @@ it is.
 
 			if list {
 				if flagJSON {
-					return printJSON(map[string]any{
-						"instance":  inst.ID,
-						"modsDir":   modsDir,
-						"backupDir": backupRoot,
-						"snapshots": snapshotRows(snaps),
+					return printJSON(rollbackListJSON{
+						Instance: inst.ID, ModsDir: modsDir, BackupDir: backupRoot,
+						Snapshots: snapshotRows(snaps),
 					})
 				}
 				renderSnapshotList(inst, backupRoot, snaps)
@@ -460,14 +458,10 @@ func countBucket(backupRoot, bucket string) int {
 }
 
 // snapshotRows projects snapshots into the machine-readable shape.
-func snapshotRows(snaps []snapshot) []map[string]any {
-	out := make([]map[string]any, 0, len(snaps))
+func snapshotRows(snaps []snapshot) []snapshotRowJSON {
+	out := make([]snapshotRowJSON, 0, len(snaps))
 	for _, s := range snaps {
-		out = append(out, map[string]any{
-			"timestamp": s.Name,
-			"files":     len(s.Files),
-			"names":     s.Files,
-		})
+		out = append(out, snapshotRowJSON{Timestamp: s.Name, Files: len(s.Files), Names: s.Files})
 	}
 	return out
 }
@@ -493,9 +487,9 @@ func renderNoSnapshots(inst *instance.Info, modsDir, backupRoot string, asList b
 	removed := countBucket(backupRoot, removedBucket)
 	if flagJSON {
 		if asList {
-			return printJSON(map[string]any{
-				"instance": inst.ID, "modsDir": modsDir,
-				"backupDir": backupRoot, "snapshots": snapshotRows(nil),
+			return printJSON(rollbackListJSON{
+				Instance: inst.ID, ModsDir: modsDir,
+				BackupDir: backupRoot, Snapshots: snapshotRows(nil),
 			})
 		}
 		return printJSON(rollbackJSON{

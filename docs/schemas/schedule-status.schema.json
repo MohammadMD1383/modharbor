@@ -1,0 +1,47 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/schedule-status.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Registered scheduled checks.",
+  "properties": {
+    "backend": {
+      "type": "string"
+    },
+    "schedules": {
+      "items": {
+        "properties": {
+          "every": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "backend",
+    "schedules"
+  ],
+  "title": "modharbor schedule status --json",
+  "type": "object"
+}

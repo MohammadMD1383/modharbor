@@ -1,0 +1,60 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/cache-info.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "State file and jar cache statistics.",
+  "properties": {
+    "cacheEntries": {
+      "type": "integer"
+    },
+    "instances": {
+      "type": "integer"
+    },
+    "jarCacheEnabled": {
+      "type": "boolean"
+    },
+    "jars": {
+      "properties": {
+        "bytes": {
+          "type": "integer"
+        },
+        "dir": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bytes",
+        "dir",
+        "entries"
+      ],
+      "type": "object"
+    },
+    "resolutions": {
+      "type": "integer"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "sizeBytes": {
+      "type": "integer"
+    },
+    "updatedAt": {
+      "format": "date-time",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "cacheEntries",
+    "instances",
+    "jarCacheEnabled",
+    "jars",
+    "resolutions",
+    "sizeBytes"
+  ],
+  "title": "modharbor cache info --json",
+  "type": "object"
+}

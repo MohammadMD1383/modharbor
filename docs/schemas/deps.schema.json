@@ -1,0 +1,52 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/deps.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Every declared dependency and whether it is satisfied.",
+  "properties": {
+    "dependencies": {
+      "items": {
+        "properties": {
+          "dependency": {
+            "type": "string"
+          },
+          "installed": {
+            "type": "string"
+          },
+          "mod": {
+            "type": "string"
+          },
+          "range": {
+            "type": "string"
+          },
+          "satisfied": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dependency",
+          "mod",
+          "satisfied"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "instance": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "dependencies",
+    "instance"
+  ],
+  "title": "modharbor deps --json",
+  "type": "object"
+}

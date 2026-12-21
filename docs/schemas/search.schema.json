@@ -1,0 +1,95 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/search.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A page of Modrinth search results, as Modrinth returns them.",
+  "properties": {
+    "hits": {
+      "items": {
+        "properties": {
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "date_modified": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "downloads": {
+            "type": "integer"
+          },
+          "follows": {
+            "type": "integer"
+          },
+          "icon_url": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "categories",
+          "date_modified",
+          "description",
+          "downloads",
+          "follows",
+          "icon_url",
+          "project_id",
+          "slug",
+          "title",
+          "versions"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "limit": {
+      "type": "integer"
+    },
+    "offset": {
+      "type": "integer"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "total_hits": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "hits",
+    "limit",
+    "offset",
+    "total_hits"
+  ],
+  "title": "modharbor search --json",
+  "type": "object"
+}

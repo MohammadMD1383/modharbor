@@ -342,7 +342,7 @@ func runScheduleStatus(cmd *cobra.Command) error {
 		if entries == nil {
 			entries = []schedule.Entry{}
 		}
-		return printJSON(map[string]any{"backend": backend, "schedules": entries})
+		return printJSON(scheduleStatusJSON{Backend: backend, Schedules: entries})
 	}
 
 	ui.Blank()

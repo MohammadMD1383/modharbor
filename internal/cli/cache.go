@@ -9,7 +9,6 @@ import (
 
 	"github.com/MohammadMD1383/modharbor/internal/app"
 	"github.com/MohammadMD1383/modharbor/internal/config"
-	"github.com/MohammadMD1383/modharbor/internal/jarcache"
 	"github.com/MohammadMD1383/modharbor/internal/notify"
 	"github.com/MohammadMD1383/modharbor/internal/store"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
@@ -47,11 +46,7 @@ once, keyed by SHA-512, and hard-links installs from there.
 			stats := st.Stats()
 			jars, _ := jarCacheAt(a).Stats()
 			if flagJSON {
-				return printJSON(struct {
-					store.Stats
-					Jars        jarcache.Stats `json:"jars"`
-					JarsEnabled bool           `json:"jarCacheEnabled"`
-				}{stats, jars, !a.Config.DisableJarCache})
+				return printJSON(cacheInfoJSON{stats, jars, !a.Config.DisableJarCache})
 			}
 			ui.Heading("Cache", path)
 			ui.Blank()
@@ -83,7 +78,7 @@ once, keyed by SHA-512, and hard-links installs from there.
 				return fail("%v", err)
 			}
 			if flagJSON {
-				return printJSON(map[string]any{"cleared": true})
+				return printJSON(cacheClearJSON{Cleared: true})
 			}
 			ui.Success("cache cleared")
 			return nil
@@ -213,7 +208,7 @@ View or change modharbor's configuration.
 					return fail("%v", err)
 				}
 				if flagJSON {
-					return printJSON(map[string]string{args[0]: args[1]})
+					return printJSON(configSetJSON{Key: args[0], Value: args[1]})
 				}
 				ui.Success("%s = %s", ui.Bold(args[0]), ui.OK(args[1]))
 				return nil
@@ -242,19 +237,19 @@ func runConfigList(cmd *cobra.Command) error {
 		return fail("%v", err)
 	}
 	if flagJSON {
-		return printJSON(map[string]any{
-			"file":            a.Paths.ConfigFile,
-			"minecraftDir":    a.MinecraftDir(),
-			"defaultInstance": a.Config.DefaultInstance,
-			"instanceRoots":   instanceRootsOrEmpty(a.Config.InstanceRoots),
-			"channel":         a.Config.Update.Channel,
-			"concurrency":     a.Concurrency(),
-			"modrinth":        map[string]any{"baseUrl": a.Config.Modrinth.BaseURL, "apiKey": boolSet(a.Config.Modrinth.APIKey)},
-			"curseForge":      map[string]any{"baseUrl": a.Config.CurseForge.BaseURL, "apiKey": boolSet(a.Config.CurseForge.APIKey)},
-			"verifyDownloads": a.Config.Update.VerifyDownloads,
-			"autoBackup":      a.Config.Update.AutoBackup,
-			"disableJarCache": a.Config.DisableJarCache,
-			"notify":          map[string]any{"webhook": boolSet(a.Config.Notify.Webhook), "webhookFormat": a.Config.Notify.WebhookFormat},
+		return printJSON(configListJSON{
+			File:            a.Paths.ConfigFile,
+			MinecraftDir:    a.MinecraftDir(),
+			DefaultInstance: a.Config.DefaultInstance,
+			InstanceRoots:   instanceRootsOrEmpty(a.Config.InstanceRoots),
+			Channel:         string(a.Config.Update.Channel),
+			Concurrency:     a.Concurrency(),
+			Modrinth:        endpointJSON{BaseURL: a.Config.Modrinth.BaseURL, APIKey: boolSet(a.Config.Modrinth.APIKey)},
+			CurseForge:      endpointJSON{BaseURL: a.Config.CurseForge.BaseURL, APIKey: boolSet(a.Config.CurseForge.APIKey)},
+			VerifyDownloads: a.Config.Update.VerifyDownloads,
+			AutoBackup:      a.Config.Update.AutoBackup,
+			DisableJarCache: a.Config.DisableJarCache,
+			Notify:          notifyConfigJSON{Webhook: boolSet(a.Config.Notify.Webhook), WebhookFormat: a.Config.Notify.WebhookFormat},
 		})
 	}
 

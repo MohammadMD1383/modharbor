@@ -1,0 +1,216 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/migrate.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The plan or result of a migration between two instances.",
+  "properties": {
+    "changes": {
+      "items": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "available": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "conflicts": {
+            "items": {
+              "properties": {
+                "detail": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "mod": {
+                  "type": "string"
+                },
+                "range": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "with": {
+                  "type": "string"
+                },
+                "withVersion": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "detail",
+                "kind",
+                "mod",
+                "with"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "current": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "mod": {
+            "type": "string"
+          },
+          "published": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "available",
+          "confidence",
+          "current",
+          "mod"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "conflicts": {
+      "items": {
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "mod": {
+            "type": "string"
+          },
+          "range": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "with": {
+            "type": "string"
+          },
+          "withVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "kind",
+          "mod",
+          "with"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "dryRun": {
+      "type": "boolean"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "source": {
+      "type": "string"
+    },
+    "summary": {
+      "properties": {
+        "copied": {
+          "type": "integer"
+        },
+        "duplicates": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "installed": {
+          "type": "integer"
+        },
+        "kept": {
+          "type": "integer"
+        },
+        "reinstalled": {
+          "type": "integer"
+        },
+        "replaced": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "integer"
+        },
+        "unmatched": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "copied",
+        "duplicates",
+        "failed",
+        "installed",
+        "kept",
+        "reinstalled",
+        "replaced",
+        "skipped",
+        "unmatched"
+      ],
+      "type": "object"
+    },
+    "target": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "changes",
+    "conflicts",
+    "dryRun",
+    "source",
+    "summary",
+    "target"
+  ],
+  "title": "modharbor migrate --json",
+  "type": "object"
+}

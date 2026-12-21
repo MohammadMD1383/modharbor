@@ -1,0 +1,295 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/upgrade.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Readiness, and the result of an upgrade to another Minecraft version.",
+  "properties": {
+    "blocked": {
+      "items": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "title"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "changes": {
+      "items": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "available": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "conflicts": {
+            "items": {
+              "properties": {
+                "detail": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "mod": {
+                  "type": "string"
+                },
+                "range": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "with": {
+                  "type": "string"
+                },
+                "withVersion": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "detail",
+                "kind",
+                "mod",
+                "with"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "current": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "mod": {
+            "type": "string"
+          },
+          "published": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "available",
+          "confidence",
+          "current",
+          "mod"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "checkOnly": {
+      "type": "boolean"
+    },
+    "conflicts": {
+      "items": {
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "mod": {
+            "type": "string"
+          },
+          "range": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "with": {
+            "type": "string"
+          },
+          "withVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "kind",
+          "mod",
+          "with"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "doctorErrors": {
+      "type": "integer"
+    },
+    "doctorWarnings": {
+      "type": "integer"
+    },
+    "dryRun": {
+      "type": "boolean"
+    },
+    "from": {
+      "type": "string"
+    },
+    "launcherSteps": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "loader": {
+      "type": "string"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "ready": {
+      "type": "integer"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "source": {
+      "type": "string"
+    },
+    "summary": {
+      "properties": {
+        "copied": {
+          "type": "integer"
+        },
+        "duplicates": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "installed": {
+          "type": "integer"
+        },
+        "kept": {
+          "type": "integer"
+        },
+        "reinstalled": {
+          "type": "integer"
+        },
+        "replaced": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "integer"
+        },
+        "unmatched": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "copied",
+        "duplicates",
+        "failed",
+        "installed",
+        "kept",
+        "reinstalled",
+        "replaced",
+        "skipped",
+        "unmatched"
+      ],
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "target": {
+      "type": "string"
+    },
+    "targetCreated": {
+      "type": "boolean"
+    },
+    "targetPath": {
+      "type": "string"
+    },
+    "to": {
+      "type": "string"
+    },
+    "total": {
+      "type": "integer"
+    },
+    "unidentified": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "blocked",
+    "checkOnly",
+    "doctorErrors",
+    "doctorWarnings",
+    "dryRun",
+    "from",
+    "loader",
+    "ready",
+    "source",
+    "targetCreated",
+    "to",
+    "total",
+    "unidentified"
+  ],
+  "title": "modharbor upgrade --json",
+  "type": "object"
+}

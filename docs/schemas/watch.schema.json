@@ -1,0 +1,141 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/watch.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One line per check cycle (newline-delimited JSON).",
+  "properties": {
+    "at": {
+      "type": "string"
+    },
+    "changed": {
+      "type": "boolean"
+    },
+    "current": {
+      "type": "integer"
+    },
+    "cycle": {
+      "type": "integer"
+    },
+    "instance": {
+      "type": "string"
+    },
+    "loader": {
+      "type": "string"
+    },
+    "mcVersion": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "total": {
+      "type": "integer"
+    },
+    "updates": {
+      "items": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "available": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "conflicts": {
+            "items": {
+              "properties": {
+                "detail": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "mod": {
+                  "type": "string"
+                },
+                "range": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "with": {
+                  "type": "string"
+                },
+                "withVersion": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "detail",
+                "kind",
+                "mod",
+                "with"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "current": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "mod": {
+            "type": "string"
+          },
+          "published": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "available",
+          "confidence",
+          "current",
+          "mod"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "at",
+    "changed",
+    "current",
+    "cycle",
+    "instance",
+    "loader",
+    "mcVersion",
+    "total",
+    "updates"
+  ],
+  "title": "modharbor watch --json",
+  "type": "object"
+}

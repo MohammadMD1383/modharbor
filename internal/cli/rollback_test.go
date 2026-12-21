@@ -938,12 +938,11 @@ func TestSnapshotRows(t *testing.T) {
 	if len(rows) != 2 {
 		t.Fatalf("got %d rows, want 2", len(rows))
 	}
-	if rows[0]["timestamp"] != "20260101T120000Z" || rows[0]["files"] != 2 {
+	if rows[0].Timestamp != "20260101T120000Z" || rows[0].Files != 2 {
 		t.Errorf("rows[0] = %v", rows[0])
 	}
-	names, ok := rows[0]["names"].([]string)
-	if !ok || len(names) != 2 {
-		t.Errorf("names = %v, want the file list", rows[0]["names"])
+	if len(rows[0].Names) != 2 {
+		t.Errorf("names = %v, want the file list", rows[0].Names)
 	}
 
 	empty := snapshotRows(nil)

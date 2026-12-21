@@ -126,12 +126,12 @@ is installed, and at least one project is required.
 			}
 
 			if flagJSON {
-				return printJSON(map[string]any{
-					"instance":  inst.ID,
-					"installed": len(installed),
-					"mods":      installedModsJSON(installed),
-					"skipped":   skipped,
-					"dryRun":    dryRun,
+				if skipped == nil {
+					skipped = []string{}
+				}
+				return printJSON(addJSON{
+					Instance: inst.ID, Installed: len(installed),
+					Mods: installedModsJSON(installed), Skipped: skipped, DryRun: dryRun,
 				})
 			}
 
@@ -420,7 +420,7 @@ back; pass --purge to delete them instead. Without a terminal to confirm on,
 			}
 
 			if flagJSON {
-				return printJSON(map[string]any{"removed": len(matched), "dryRun": dryRun, "purged": purge && !dryRun})
+				return printJSON(removeJSON{Removed: len(matched), DryRun: dryRun, Purged: purge && !dryRun})
 			}
 			verb := "Removed"
 			if dryRun {

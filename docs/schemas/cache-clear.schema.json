@@ -1,0 +1,20 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/cache-clear.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Confirms the state file was removed.",
+  "properties": {
+    "cleared": {
+      "type": "boolean"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "cleared"
+  ],
+  "title": "modharbor cache clear --json",
+  "type": "object"
+}

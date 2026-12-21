@@ -7,7 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+
+- **`--json` output is versioned** (#20). Every payload now starts with
+  `"schemaVersion": 1`, and three payloads that were not objects changed
+  shape so they can carry it:
+  - `instances --json` prints `{"instances": [...]}` instead of a bare array.
+  - `deps --json` prints `{"instance": ..., "dependencies": [...]}` instead of
+    a bare array.
+  - `config set --json` prints `{"key": ..., "value": ...}` instead of
+    `{"<key>": "<value>"}`.
+
+  From this release on, removing or renaming a field, or changing its type
+  or meaning, bumps `schemaVersion` and is listed under "Breaking"; new
+  fields may appear in any release.
+
 ### Added
+
+- **Mod sets resolved together** (#11). `migrate`, `update` and `add` now
+  choose builds that work with each other, not just the newest build of each
+  mod. Each build's declared dependency ranges (`depends` in
+  fabric.mod.json, quilt.mod.json or mods.toml, and Modrinth `required`) and
+  known conflicts (`breaks`, NeoForge `type="incompatible"`, Modrinth
+  `incompatible`) must hold. A mod whose newest build would not load next to
+  the others is held back to an older one, and previews and `--dry-run` say
+  why (e.g. "Iris 1.11.4 needs sodium 0.9.x, but no Sodium build for MC 26.1
+  matches"). When nothing fits, the mod is skipped or kept with that
+  explanation. To read those ranges, `update` and the `migrate` preview now
+  download candidate jars into a temporary folder; `mods/` is still untouched
+  until you confirm.
+- **Known-conflict detection** (#19). `doctor` reports installed mods that
+  declare they cannot run together (an error) or conflict (a warning), with
+  the declared range, where it came from, and a suggested fix. `add` warns
+  and asks before installing a mod that conflicts with what is installed or
+  planned, and `migrate` asks before applying a plan that still has one. The
+  `--json` output of `doctor`, `add`, `migrate`, `update` and `upgrade`
+  includes the conflicts.
+- **JSON output reference** (#20): `docs/json.md` documents every payload
+  field by field, and each has a JSON Schema (draft 2020-12) published with
+  the docs under `schemas/`. Both are generated from the code that prints the
+  payloads, and the test suite validates real command output against them.
 
 - **`modharbor upgrade <instance> --to <version>`** (#14). Moves an instance
   to a new Minecraft version in one confirmed step: checks which mods have
@@ -102,6 +141,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mod names containing emoji or CJK characters (such as `Jade 🔍`) no longer
   push the rest of their table row out of alignment.
 - `doctor` no longer prints "0 warning(s), no errors" when it has only notes.
+- Real `quilt.mod.json` files (with a `quilt_loader` object) are read; only an
+  older flat layout was understood before. NeoForge's
+  `META-INF/neoforge.mods.toml` is read too.
+- A Forge/NeoForge dependency with an `ordering` key was treated as optional,
+  so `doctor` and `deps` missed required dependencies that were absent.
 - **An installed pre-release was reported as "no build for MC x"** (seen in
   #32: Mod Menu 22.0.0-rc.1 on 26.4). When the jar you have is itself a beta
   or alpha build for the instance's game version, `outdated`, `update` and

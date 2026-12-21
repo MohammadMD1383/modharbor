@@ -1,0 +1,109 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/config-list.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Every setting. Secrets are reported as set or not, never shown.",
+  "properties": {
+    "autoBackup": {
+      "type": "boolean"
+    },
+    "channel": {
+      "type": "string"
+    },
+    "concurrency": {
+      "type": "integer"
+    },
+    "curseForge": {
+      "properties": {
+        "apiKey": {
+          "description": "whether a key is set; the key itself is never printed",
+          "type": "boolean"
+        },
+        "baseUrl": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "apiKey",
+        "baseUrl"
+      ],
+      "type": "object"
+    },
+    "defaultInstance": {
+      "type": "string"
+    },
+    "disableJarCache": {
+      "type": "boolean"
+    },
+    "file": {
+      "type": "string"
+    },
+    "instanceRoots": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "minecraftDir": {
+      "type": "string"
+    },
+    "modrinth": {
+      "properties": {
+        "apiKey": {
+          "description": "whether a key is set; the key itself is never printed",
+          "type": "boolean"
+        },
+        "baseUrl": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "apiKey",
+        "baseUrl"
+      ],
+      "type": "object"
+    },
+    "notify": {
+      "properties": {
+        "webhook": {
+          "description": "whether a webhook is set; the URL is never printed",
+          "type": "boolean"
+        },
+        "webhookFormat": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "webhook",
+        "webhookFormat"
+      ],
+      "type": "object"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "verifyDownloads": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "autoBackup",
+    "channel",
+    "concurrency",
+    "curseForge",
+    "defaultInstance",
+    "disableJarCache",
+    "file",
+    "instanceRoots",
+    "minecraftDir",
+    "modrinth",
+    "notify",
+    "verifyDownloads"
+  ],
+  "title": "modharbor config list --json",
+  "type": "object"
+}

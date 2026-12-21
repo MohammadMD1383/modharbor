@@ -1,0 +1,24 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/config-set.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The setting that was changed.",
+  "properties": {
+    "key": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "value": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "key",
+    "value"
+  ],
+  "title": "modharbor config set --json",
+  "type": "object"
+}

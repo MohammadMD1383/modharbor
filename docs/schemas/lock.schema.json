@@ -1,0 +1,40 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/lock.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The lockfile written.",
+  "properties": {
+    "changed": {
+      "type": "boolean"
+    },
+    "instance": {
+      "type": "string"
+    },
+    "local": {
+      "type": "integer"
+    },
+    "lockfile": {
+      "type": "string"
+    },
+    "mods": {
+      "type": "integer"
+    },
+    "pinned": {
+      "type": "integer"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "changed",
+    "instance",
+    "local",
+    "lockfile",
+    "mods",
+    "pinned"
+  ],
+  "title": "modharbor lock --json",
+  "type": "object"
+}

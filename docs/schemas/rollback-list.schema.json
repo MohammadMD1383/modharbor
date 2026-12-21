@@ -1,0 +1,60 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/rollback-list.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The snapshots available to roll back to.",
+  "properties": {
+    "backupDir": {
+      "type": "string"
+    },
+    "instance": {
+      "type": "string"
+    },
+    "modsDir": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "snapshots": {
+      "items": {
+        "properties": {
+          "files": {
+            "type": "integer"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "timestamp": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "files",
+          "names",
+          "timestamp"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "backupDir",
+    "instance",
+    "modsDir",
+    "snapshots"
+  ],
+  "title": "modharbor rollback --list --json",
+  "type": "object"
+}

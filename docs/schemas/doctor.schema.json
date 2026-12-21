@@ -1,0 +1,107 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/doctor.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Problems found in an instance. The exit status is 1 when errors \u003e 0.",
+  "properties": {
+    "conflicts": {
+      "items": {
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "mod": {
+            "type": "string"
+          },
+          "range": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "with": {
+            "type": "string"
+          },
+          "withVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "kind",
+          "mod",
+          "with"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "errors": {
+      "type": "integer"
+    },
+    "findings": {
+      "items": {
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "fix": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "severity",
+          "title"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "instance": {
+      "type": "string"
+    },
+    "loader": {
+      "type": "string"
+    },
+    "mcVersion": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "warnings": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "conflicts",
+    "errors",
+    "findings",
+    "instance",
+    "loader",
+    "mcVersion",
+    "warnings"
+  ],
+  "title": "modharbor doctor --json",
+  "type": "object"
+}

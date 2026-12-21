@@ -1,0 +1,32 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/version.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Build information.",
+  "properties": {
+    "commit": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string"
+    },
+    "go": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "commit",
+    "date",
+    "go",
+    "version"
+  ],
+  "title": "modharbor version --json",
+  "type": "object"
+}

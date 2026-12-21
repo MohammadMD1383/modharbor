@@ -1,0 +1,72 @@
+{
+  "$id": "https://mohammadmd1383.github.io/modharbor/schemas/export.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The .mrpack written and what it contains.",
+  "properties": {
+    "instance": {
+      "type": "string"
+    },
+    "mcVersion": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "overrides": {
+      "type": "integer"
+    },
+    "path": {
+      "type": "string"
+    },
+    "resolved": {
+      "type": "integer"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of this payload's shape; see docs/json.md."
+    },
+    "side": {
+      "type": "string"
+    },
+    "skipped": {
+      "items": {
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "mod": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "mod",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "total": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "instance",
+    "name",
+    "overrides",
+    "path",
+    "resolved",
+    "side",
+    "total"
+  ],
+  "title": "modharbor export --json",
+  "type": "object"
+}

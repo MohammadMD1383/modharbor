@@ -71,7 +71,9 @@ Iris 1.8.7 asks for Sodium 0.6, but 0.8 is installed — the updated Iris fixes 
 
 ## 5. Update
 
-Preview first, then apply. Without `--all`, modharbor asks which mods to update.
+Preview first, then apply. Without `--all`, modharbor asks which mods to
+update: move with the arrow keys, `space` toggles a mod, `enter` applies and
+`esc` cancels (see [choosing from a list](concepts.md#choosing-from-a-list)).
 
 ```console
 --8<-- "docs/examples/update-all.txt"
@@ -99,6 +101,10 @@ The restore is itself undoable: the jars it displaced went into a new snapshot.
 ## Next steps
 
 - Add mods: `modharbor search`, `modharbor info` and `modharbor add` — see the
-  [command reference](reference/commands/modharbor_add.md).
+  [command reference](reference/commands/modharbor_add.md). `modharbor add`
+  on its own asks for a search and lets you pick from the results;
+  `modharbor remove` on its own lets you pick installed mods to remove.
+- Set up [shell completion](install.md#shell-completion): it completes
+  instance ids, installed mods and Modrinth slugs, not just commands.
 - New Minecraft release? [Migrate your mods](migrating.md).
 - Learn [how it works](concepts.md).

@@ -13,6 +13,12 @@ fish        modharbor completion fish > ~/.config/fish/completions/modharbor.fis
 powershell  modharbor completion powershell | Out-String | Invoke-Expression
 ```
 
+Besides commands and flags, completion fills in instance ids (for every
+[instance] argument and --instance), installed mods (remove, link, unlink) and
+Modrinth project slugs (add, info, link). Slugs need two typed characters and
+a network round trip, which is cached for a few hours; with --offline only the
+cache is used.
+
 ## Usage
 
 ```text

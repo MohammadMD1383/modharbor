@@ -51,6 +51,12 @@ Generate a completion script for your shell.
   zsh         modharbor completion zsh > "${fpath[1]}/_modharbor"
   fish        modharbor completion fish > ~/.config/fish/completions/modharbor.fish
   powershell  modharbor completion powershell | Out-String | Invoke-Expression
+
+Besides commands and flags, completion fills in instance ids (for every
+[instance] argument and --instance), installed mods (remove, link, unlink) and
+Modrinth project slugs (add, info, link). Slugs need two typed characters and
+a network round trip, which is cached for a few hours; with --offline only the
+cache is used.
 `),
 		ValidArgs: []string{"bash", "zsh", "fish", "powershell"},
 		Args:      cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),

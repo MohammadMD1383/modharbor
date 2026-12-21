@@ -524,10 +524,13 @@ func renderDoctor(inst *instance.Info, findings []finding) {
 	}
 	ui.Blank()
 
-	if errors > 0 {
+	switch {
+	case errors > 0:
 		ui.Failure("%d error(s), %d warning(s)", errors, warns)
-	} else {
+	case warns > 0:
 		ui.Warn("%d warning(s), no errors", warns)
+	default:
+		ui.Success("no problems found")
 	}
 	ui.Blank()
 }

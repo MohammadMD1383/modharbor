@@ -2,7 +2,47 @@
 
 When a new Minecraft release comes out, the usual routine is: install the new
 version with your loader, then rebuild the mod list by hand. `modharbor migrate`
-does the second part.
+does the second part, and `modharbor upgrade` does both.
+
+## The one-command way: `upgrade`
+
+```sh
+modharbor upgrade 26.3-fabric-mod --to 26.4 --check     # can I upgrade yet?
+modharbor upgrade 26.3-fabric-mod --to 26.4 --dry-run   # what exactly would happen
+modharbor upgrade 26.3-fabric-mod --to 26.4             # do it
+```
+
+`upgrade` runs the whole routine below in one confirmed step:
+
+1. **Readiness.** Every mod is checked for a build for the target version:
+   `21/25 mods are ready for 26.4; waiting on Mod Menu, voxy`, with the reason
+   for each blocker. `--check` stops here and exits 1 while anything is
+   blocked, so it works from a script or a scheduled job.
+2. **Target instance.** An existing instance running the target version with
+   the same loader is used (pick one with `--into` if there are several).
+   Otherwise modharbor creates one next to the old instance:
+    - **Fabric and Quilt, `versions/<id>` layout** (official launcher,
+      TLauncher): it writes `versions/<new id>/<new id>.json` from the loader's
+      official metadata service (newest stable loader, or `--loader-version`)
+      and, when `launcher_profiles.json` exists, adds an installation for it.
+      Launch it once so the launcher downloads the game.
+    - **Fabric and Quilt, Prism Launcher / MultiMC**: it creates a sibling
+      instance with an `mmc-pack.json`; Prism fills in the rest when it opens
+      the instance.
+    - **Forge, NeoForge and other launchers**: their installers have to run in
+      the launcher, so modharbor prints the exact steps instead. Create the
+      instance, then run `upgrade … --into <new id>`.
+
+    The new id is the old one with the version swapped (`26.3-fabric-mod` →
+    `26.4-fabric-mod`); `--name` picks another.
+3. **Migration**, exactly as `migrate` does it, plus configs with
+   `--with-configs` and unidentified jars with `--copy-unknown`.
+4. **Doctor** on the new instance, so what still needs a decision is listed
+   at the end.
+
+The old instance is never touched; switch back to it any time.
+
+## Step by step
 
 ## 1. Create the new instance
 

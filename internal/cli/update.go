@@ -24,7 +24,7 @@ func newUpdateCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:     "update [instance]",
-		Aliases: []string{"upgrade", "up"},
+		Aliases: []string{"up"},
 		Short:   "Update installed mods to their newest compatible version",
 		Long: strings.TrimSpace(`
 Update every mod that has a newer build for this instance's Minecraft version

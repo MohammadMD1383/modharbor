@@ -111,6 +111,7 @@ nav:
       - sync: reference/commands/modharbor_sync.md
       - unlink: reference/commands/modharbor_unlink.md
       - update: reference/commands/modharbor_update.md
+      - upgrade: reference/commands/modharbor_upgrade.md
       - version: reference/commands/modharbor_version.md
       - watch: reference/commands/modharbor_watch.md
   - Project:

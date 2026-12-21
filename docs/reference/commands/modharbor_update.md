@@ -21,7 +21,7 @@ everything, or --dry-run to see the list first.
 modharbor update [instance] [flags]
 ```
 
-Aliases: `upgrade`, `up`
+Aliases: `up`
 
 ## Examples
 

@@ -71,6 +71,7 @@ $ modharbor outdated 1.21.1
 | `outdated`, `update`, `watch` | check for and apply updates, or poll for new ones |
 | `doctor`, `deps` | find duplicates, missing or mismatched dependencies, wrong-version mods |
 | `search`, `info`, `add`, `remove` | find and install mods with their dependencies |
+| `upgrade` | move an instance to a new Minecraft version in one step; `--check` answers "can I upgrade yet?" |
 | `migrate` | rebuild a mod list for a new Minecraft version (`--side server` builds a dedicated server's from a client's) |
 | `rollback` | restore the jars the last change replaced |
 | `export`, `import` | Modrinth `.mrpack` modpacks, with accurate client/server `env` (`--side server` for server packs) |

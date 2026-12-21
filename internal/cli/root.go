@@ -164,6 +164,7 @@ Start here:
 		newOutdatedCmd(),
 		newWatchCmd(),
 		newUpdateCmd(),
+		newUpgradeCmd(),
 		newMigrateCmd(),
 		newAddCmd(),
 		newRemoveCmd(),

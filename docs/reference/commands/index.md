@@ -38,6 +38,7 @@ Every page here is generated from modharbor's own `--help`, so it always matches
 | [`sync`](modharbor_sync.md) | Make mods/ match modharbor.lock exactly |
 | [`unlink`](modharbor_unlink.md) | Remove a manual link so automatic identification resumes |
 | [`update`](modharbor_update.md) | Update installed mods to their newest compatible version |
+| [`upgrade`](modharbor_upgrade.md) | Move an instance's mods to a new Minecraft version in one step |
 | [`version`](modharbor_version.md) | Print version information |
 | [`watch`](modharbor_watch.md) | Keep checking for mod updates and report only when they change |
 

@@ -46,11 +46,14 @@ func TestLauncherInstancesAreListedAndResolvable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("instances --json: %v\n%s", err, out)
 	}
-	var rows []struct {
-		ID, MCVersion, Loader, Launcher, Path string
-		Mods                                  int
+	var doc struct {
+		Instances []struct {
+			ID, MCVersion, Loader, Launcher, Path string
+			Mods                                  int
+		} `json:"instances"`
 	}
-	decodeJSON(t, out, &rows)
+	decodeJSON(t, out, &doc)
+	rows := doc.Instances
 	if len(rows) != 2 {
 		t.Fatalf("got %d instances, want 2: %s", len(rows), out)
 	}

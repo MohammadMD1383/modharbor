@@ -21,10 +21,16 @@ func TestDependencyVersionRangesAreChecked(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deps --json: %v\n%s", err, out)
 	}
-	var rows []depRow
-	decodeJSON(t, out, &rows)
+	var doc struct {
+		SchemaVersion int      `json:"schemaVersion"`
+		Dependencies  []depRow `json:"dependencies"`
+	}
+	decodeJSON(t, out, &doc)
+	if doc.SchemaVersion != JSONSchemaVersion {
+		t.Fatalf("schemaVersion = %d", doc.SchemaVersion)
+	}
 	got := map[string]depRow{}
-	for _, r := range rows {
+	for _, r := range doc.Dependencies {
 		got[r.Mod+"->"+r.Dep] = r
 	}
 	if r := got["Iris->sodium"]; r.Satisfied || r.Installed != "0.8.9+mc26.3" {

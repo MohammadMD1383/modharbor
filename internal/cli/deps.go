@@ -51,7 +51,10 @@ mods.toml), so it works offline and needs no network lookup.
 			}
 
 			if flagJSON {
-				return printJSON(deps)
+				if deps == nil {
+					deps = []depRow{}
+				}
+				return printJSON(map[string]any{"instance": inst.ID, "dependencies": deps})
 			}
 
 			ui.Heading("Dependencies", inst.Label())

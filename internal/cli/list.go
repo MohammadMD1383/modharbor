@@ -215,7 +215,7 @@ in "prism:1.21.1"; pass that to pick the instance.
 					})
 				}
 				sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-				return printJSON(out)
+				return printJSON(map[string]any{"instances": out})
 			}
 
 			ui.Heading("Instances", a.MinecraftDir())

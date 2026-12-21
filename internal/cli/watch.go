@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os/signal"
 	"strings"
@@ -277,7 +276,7 @@ func renderWatchCycle(inst *instance.Info, res *watchCycleResult, first bool, ev
 // is emitted with its `changed` flag: in a long-running process, silence would be
 // indistinguishable from a hang.
 func printWatchJSON(inst *instance.Info, res *watchCycleResult, cycle int, changed bool) error {
-	b, err := json.Marshal(watchCycleJSON{
+	b, err := withSchemaVersion(watchCycleJSON{
 		Cycle:     cycle,
 		At:        time.Now().UTC().Format(time.RFC3339),
 		Instance:  inst.ID,

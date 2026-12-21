@@ -5,6 +5,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -230,11 +231,49 @@ func verbosef(format string, a ...any) {
 	fmt.Fprintf(os.Stderr, "  %s %s\n", ui.Faint(ui.SymDot), fmt.Sprintf(format, a...))
 }
 
-// printJSON writes a value as indented JSON to stdout.
+// JSONSchemaVersion is the version of every --json payload. It is bumped when
+// a field is removed or renamed, or changes type or meaning; adding a field is
+// not a breaking change. See docs/json.md.
+const JSONSchemaVersion = 1
+
+// printJSON writes a value as indented JSON to stdout, with "schemaVersion"
+// as its first field.
 func printJSON(v any) error {
-	enc := json.NewEncoder(os.Stdout)
-	enc.SetIndent("", "  ")
-	return enc.Encode(v)
+	b, err := withSchemaVersion(v)
+	if err != nil {
+		return err
+	}
+	var buf bytes.Buffer
+	if err := json.Indent(&buf, b, "", "  "); err != nil {
+		return err
+	}
+	buf.WriteByte('\n')
+	_, err = os.Stdout.Write(buf.Bytes())
+	return err
+}
+
+// withSchemaVersion encodes v compactly with "schemaVersion" prepended. Every
+// payload is an object; a bare array is wrapped as {"items": [...]} so the
+// version has somewhere to live.
+func withSchemaVersion(v any) ([]byte, error) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	b = bytes.TrimSpace(b)
+	head := []byte(fmt.Sprintf(`{"schemaVersion":%d`, JSONSchemaVersion))
+	switch {
+	case len(b) >= 2 && b[0] == '{':
+		rest := bytes.TrimSpace(b[1:])
+		if len(rest) > 0 && rest[0] == '}' {
+			return append(head, '}'), nil
+		}
+		return append(append(head, ','), rest...), nil
+	default:
+		out := append(head, []byte(`,"items":`)...)
+		out = append(out, b...)
+		return append(out, '}'), nil
+	}
 }
 
 // interactive and newPrompter are indirections over the terminal so tests can

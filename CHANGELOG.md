@@ -7,6 +7,81 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`modharbor upgrade <instance> --to <version>`** (#14). Moves an instance
+  to a new Minecraft version in one confirmed step: checks which mods have
+  builds for the target ("21/25 mods are ready for 26.4; waiting on Mod Menu,
+  voxy"), finds the target instance or creates it next to the old one,
+  migrates the mods (and configs with `--with-configs`), then runs `doctor`
+  on the result. Fabric and Quilt instances are created from the loaders'
+  official metadata services, for the `versions/<id>` layout (with an entry in
+  `launcher_profiles.json` when it exists) and for Prism/MultiMC; for Forge,
+  NeoForge and other launchers the exact launcher steps are printed, and
+  `--into` uses an instance you made. `--check` only reports readiness and
+  exits 1 while anything is blocked. The old instance is never modified.
+- **More launchers** (#13). Prism Launcher, MultiMC, Modrinth App, CurseForge
+  app and ATLauncher instances are recognised: the Minecraft version and
+  loader are read from `mmc-pack.json`, `profile.json`,
+  `minecraftinstance.json` or `instance.json`, and installed launchers are
+  found in their default locations on Windows, macOS and Linux.
+  `modharbor instances` lists them next to `versions/<id>` instances; an id
+  that is already taken is shown as `prism:<name>` (or `modrinth:`,
+  `curseforge:`, `atlauncher:`). `-i <path>` accepts any folder containing
+  `mods/`, with `--mc-version` / `--loader` filling in what it does not
+  declare. The new `instanceRoots` setting (and `MODHARBOR_INSTANCE_ROOTS`)
+  adds portable installs and other instance folders.
+- **Lockfile and `sync`** (#12). `modharbor lock` writes `modharbor.lock` next
+  to `mods/`, pinning each jar's file, project, version, SHA-1, SHA-512, size
+  and download URL; jars with no upstream match are recorded as `local`.
+  `modharbor sync` makes `mods/` match the lock exactly: it downloads missing
+  jars, backs up extra and mismatched jars into a snapshot `rollback` can
+  undo, and checks every hash, with `--dry-run`, `--yes` and `--json`.
+  `update`, `add`, `remove`, `migrate` and `upgrade` keep an existing lock up
+  to date.
+- **Content-addressed jar cache** (#16). Every verified download is kept once
+  under `<data dir>/jars`, keyed by SHA-512, and installs hard-link from it
+  (copying across filesystems). Repeat migrations, imports and syncs skip the
+  download, and `--offline` can install jars it has seen before. Entries are
+  re-verified on every use. `cache info` shows its size, `cache prune` also
+  removes jars no instance uses or pins (with `--dry-run`), and
+  `config set disableJarCache true` turns it off.
+- **Client/server awareness** (#15). Each mod's side comes from its Modrinth
+  project (`client_side`/`server_side`, fetched in one batched request and
+  cached), falling back to the jar's own `environment` (Fabric),
+  `minecraft.environment` (Quilt) or `displayTest`/`clientSideOnly`
+  (Forge/NeoForge). `migrate --side server|client` and
+  `export --side server|client` leave out mods that do not run there and list
+  them; exported `.mrpack` files carry accurate `env` values; `list` shows a
+  SIDE column and includes `side` in `--json`.
+- **Interactive picker** (#17) for `update`, `add` and `remove`: arrow keys or
+  j/k, space to toggle, a/n for all/none, type to filter, enter to accept, esc
+  to cancel. `modharbor add` with no arguments searches Modrinth and installs
+  what you pick; an ambiguous `add` name lists the matching projects;
+  `modharbor remove` with no arguments lets you pick installed mods. Falls back
+  to the numbered prompt without a capable terminal (or with `TERM=dumb` or
+  `MODHARBOR_NO_PICKER=1`).
+- **Dynamic shell completion** (#17) for instance ids, installed mods
+  (`remove`, `link`, `unlink`), Modrinth slugs (`add`, `info`, `link`; cached,
+  honours `--offline`) and `--loader` / `--channel` values.
+- **Update notifications** (#18). `watch --notify` posts a desktop
+  notification (libnotify on Linux, Notification Center on macOS, a toast on
+  Windows) when a check finds new updates; `watch --webhook <url>` (or
+  `config set notify.webhook`) posts them to Discord, ntfy or any URL as JSON.
+  `watch --once` runs a single check for cron and other schedulers, and the
+  last result is remembered per instance so a notification is not repeated.
+  `modharbor schedule install|remove|status` registers a periodic check as a
+  systemd user timer (or prints a crontab line), a launchd agent or a Task
+  Scheduler task, with `--dry-run` to preview.
+- `search --page` / `-p` (#33).
+
+### Changed
+
+- `update` no longer answers to `upgrade`, which is now its own command. `up`
+  still works.
+- `--offline` now refuses to download jars the cache does not have, in `add`,
+  `update`, `migrate`, `import` and `sync`; before, it did not block downloads.
+
 ### Fixed
 
 - **`update` installed nothing after you picked mods** (#32). The selection
@@ -26,6 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   added, and `--limit` is checked against Modrinth's maximum of 100.
 - Mod names containing emoji or CJK characters (such as `Jade 🔍`) no longer
   push the rest of their table row out of alignment.
+- `doctor` no longer prints "0 warning(s), no errors" when it has only notes.
 
 ## [0.4.0] - 2026-12-16
 

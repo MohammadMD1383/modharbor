@@ -32,6 +32,12 @@ func NewPrompterIO(r io.Reader, w io.Writer, assume bool) *Prompter {
 	return &Prompter{r: bufio.NewReader(r), w: w, assume: assume, scripted: true}
 }
 
+// usePicker reports whether this prompter should use the arrow-key picker:
+// it must be talking to the real terminal, not to explicit test I/O.
+func (p *Prompter) usePicker() bool {
+	return !p.scripted && p.w == io.Writer(os.Stdout) && pickerSupported()
+}
+
 func (p *Prompter) readLine() (string, bool) {
 	line, err := p.r.ReadString('\n')
 	if err != nil && line == "" {
@@ -97,14 +103,26 @@ func (p *Prompter) Int(prompt string, def int) int {
 	}
 }
 
-// Select shows a numbered menu and returns the chosen index (0-based).
-// When non-interactive it returns def.
+// Select asks for one of options and returns its index (0-based). When
+// non-interactive it returns def.
+//
+// On a terminal that supports it this is the arrow-key picker, and -1 means
+// the user cancelled it; otherwise it is a numbered menu.
 func (p *Prompter) Select(prompt string, options []string, def int) int {
-	if p.assume || !IsInteractive() {
+	if p.assume || (!p.scripted && !IsInteractive()) {
 		return def
 	}
 	if len(options) == 0 {
 		return -1
+	}
+	if p.usePicker() {
+		Blank()
+		if chosen, ok, err := runPicker(os.Stdin, os.Stdout, prompt, options, false, nil, def); err == nil {
+			if !ok || len(chosen) == 0 {
+				return -1
+			}
+			return chosen[0]
+		}
 	}
 	Blank()
 	Line("  " + Bold(prompt))
@@ -126,9 +144,19 @@ func (p *Prompter) Select(prompt string, options []string, def int) int {
 // toggle the pre-selected defaults, so typing every number deselected
 // everything. Prefix a number with "-" or "!" to drop it from the default
 // selection instead ("-2"). "all" and "none" are also accepted.
+//
+// On a terminal that supports raw input the arrow-key picker replaces the
+// numbered list; ok is false when the user cancels it. A scripted prompter
+// (NewPrompterIO) always uses the numbered list.
 func (p *Prompter) MultiSelect(prompt string, options []string, def []bool) ([]int, bool) {
 	if p.assume || (!p.scripted && !IsInteractive()) {
 		return selectedIndices(def, len(options)), true
+	}
+	if len(options) > 0 && p.usePicker() {
+		Blank()
+		if chosen, ok, err := runPicker(os.Stdin, os.Stdout, prompt, options, true, def, 0); err == nil {
+			return chosen, ok
+		}
 	}
 
 	Blank()

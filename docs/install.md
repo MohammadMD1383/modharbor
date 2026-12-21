@@ -101,6 +101,28 @@ modharbor completion fish > ~/.config/fish/completions/modharbor.fish
 modharbor completion powershell | Out-String | Invoke-Expression  # PowerShell, current session
 ```
 
+The bash script needs the `bash-completion` package (most distributions
+install it by default). For zsh, `compinit` must be enabled; for PowerShell,
+add the line to your `$PROFILE` to keep it across sessions.
+
+Completion asks modharbor itself, so it knows more than command and flag
+names:
+
+| Where | Completes |
+| --- | --- |
+| every `[instance]` argument, `-i/--instance` | instance ids under your Minecraft directory |
+| `remove` | installed mods in the instance in scope (by mod id, or file name when the id is ambiguous) |
+| `link`, `unlink` | installed jar file names |
+| `add`, `info`, `link <mod> <project>` | Modrinth project slugs |
+| `--loader`, `--channel` | their allowed values |
+
+The instance in scope is the one already typed on the line, else
+`--instance`, else `defaultInstance`. Slug completion starts after two
+characters and searches Modrinth (for `add`, only projects with builds for
+that instance), giving up after two seconds; answers are cached for a few
+hours in `completion.json` in the cache directory. With `--offline` only that
+cache is used. If anything fails you simply get no suggestions.
+
 ## Build from source
 
 ```sh

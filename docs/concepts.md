@@ -125,6 +125,46 @@ The line is not drawn when stderr is not a terminal (pipes, redirects), with
 `--quiet`, `--json` or `--no-color`, when `NO_COLOR` is set, or in CI, so
 logs and scripts see exactly the same output as before.
 
+## Choosing from a list
+
+`update`, `remove` and `add` sometimes ask you to choose. On a terminal that
+is a keyboard-driven list:
+
+```text
+  ? Select mods to update  2 of 3 selected
+  ❯ ◉ Sodium            0.6.0 → 0.6.1
+    ○ Iris              1.8.7 → 1.8.8
+    ◉ Mod Menu          13.0.0 → 13.0.1
+  ↑↓ move · space toggle · a all · n none · type to filter · enter accept · esc cancel
+```
+
+| Key | Action |
+| --- | --- |
+| `↑` `↓`, `j` `k`, `ctrl-p` `ctrl-n` | move (wraps around) |
+| `PgUp` `PgDn`, `Home` `End`, `g` `G` | jump |
+| `space` | select or deselect the highlighted row |
+| `tab` | toggle the row and move down |
+| `a` / `n` | select all / none of the rows shown |
+| any other letter, or `/` | filter rows by text; `enter` keeps the filter, `esc` clears it |
+| `enter` | accept |
+| `esc`, `q`, `ctrl-c` | cancel: nothing is changed |
+
+Where the list cannot run — stdin or stdout is not a terminal, `TERM=dumb`,
+`MODHARBOR_NO_PICKER=1`, or a console without VT input (Windows before 10) —
+the same question is a numbered prompt instead: type numbers or ranges to
+choose (`1,3`, `2-4`), `-2` to drop one from the default, `all` or `none`, or
+press enter for the default. `--yes`, `--all` and `--json` never ask.
+
+What asks, and what is preselected:
+
+- **`update`** lists the available updates, all selected.
+- **`remove`** with no mod named lists the installed mods, none selected. The
+  usual confirmation and backup still follow.
+- **`add`** with no project asks for a search and lists the results that have
+  builds for the instance, none selected. A name that is neither a slug nor a
+  project id and matches several projects lists them with the best match
+  selected, which is what `add --yes` installs.
+
 ## Providers
 
 **Modrinth** is the source of truth for updates and downloads, and needs no

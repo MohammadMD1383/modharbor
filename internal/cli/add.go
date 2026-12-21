@@ -26,7 +26,7 @@ func newAddCmd() *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "add <project...> [instance]",
+		Use:   "add [project...] [instance]",
 		Short: "Install mods from Modrinth",
 		Long: strings.TrimSpace(`
 Install one or more Modrinth projects into an instance.
@@ -37,6 +37,16 @@ installed too; pass --no-deps to install only the projects you named.
 
 Only builds matching the instance's Minecraft version and loader are
 considered, and only release builds unless --channel beta or alpha is given.
+
+In a terminal, add is interactive where it has to guess:
+
+  - with no project, it asks for a search, lists the results compatible with
+    the instance, and installs the ones you pick;
+  - a name that is not a project slug or id, and matches several projects,
+    lists them so you can pick (the best match is preselected).
+
+With --yes, --json or without a terminal it never asks: the best search match
+is installed, and at least one project is required.
 `),
 		Example: examples(`
   modharbor add sodium
@@ -44,8 +54,9 @@ considered, and only release builds unless --channel beta or alpha is given.
   modharbor add sodium --instance 26.3-fabric-mod
   modharbor add https://modrinth.com/mod/lithium
   modharbor add sodium --channel beta --dry-run
+  modharbor add                      # search and pick interactively
 `),
-		Args: cobra.MinimumNArgs(1),
+		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			a, err := bootstrap()
 			if err != nil {
@@ -55,8 +66,9 @@ considered, and only release builds unless --channel beta or alpha is given.
 				a.Config.Update.Channel = config.NormalizeChannel(channel)
 			}
 			instRef, projects := splitArgs(args, instanceIDs(a))
-			if len(projects) == 0 {
-				return fail("no project given")
+			ask := interactive() && !yes && !flagJSON
+			if len(projects) == 0 && !ask {
+				return fail("no project given; name one (or run `modharbor add` with no arguments in a terminal to search)")
 			}
 			inst, err := resolveInstance(a, []string{instRef})
 			if err != nil {
@@ -64,6 +76,23 @@ considered, and only release builds unless --channel beta or alpha is given.
 			}
 			if err := requireMCVersion(inst); err != nil {
 				return err
+			}
+			if ask {
+				var ok bool
+				if len(projects) == 0 {
+					projects, ok, err = searchAndPick(cmd.Context(), a, inst)
+				} else {
+					projects, ok, err = disambiguateProjects(cmd.Context(), a, projects)
+				}
+				if err != nil {
+					return fail("%v", err)
+				}
+				if !ok || len(projects) == 0 {
+					ui.Blank()
+					ui.Info("nothing selected; nothing was installed")
+					ui.Blank()
+					return nil
+				}
 			}
 
 			verbosef("instance %s  mods=%s  loader=%s  channel=%s",
@@ -239,7 +268,7 @@ func newRemoveCmd() *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:     "remove <mod...> [instance]",
+		Use:     "remove [mod...] [instance]",
 		Aliases: []string{"rm", "uninstall"},
 		Short:   "Remove mods from an instance",
 		Long: strings.TrimSpace(`
@@ -250,6 +279,10 @@ punctuation ("Mod Menu", "modmenu" and "mod-menu" are the same), but it never
 guesses from a prefix: a name that matches nothing or more than one jar is an
 error that lists the candidates.
 
+With no mod named, remove lists the installed mods in a terminal so you can
+pick the ones to remove (nothing is preselected). Without a terminal a name is
+required.
+
 Removed jars are moved to mods/.modharbor-backup/removed/ so they can be put
 back; pass --purge to delete them instead. Without a terminal to confirm on,
 --yes is required.
@@ -258,14 +291,20 @@ back; pass --purge to delete them instead. Without a terminal to confirm on,
   modharbor remove sodium
   modharbor remove sodium zoomify --dry-run
   modharbor remove sodium-fabric-0.8.9+mc26.1.1.jar --yes
+  modharbor remove --instance 26.3-fabric-mod   # pick from a list
 `),
-		Args: cobra.MinimumNArgs(1),
+		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			a, err := bootstrap()
 			if err != nil {
 				return fail("%v", err)
 			}
 			instRef, wanted := splitArgs(args, instanceIDs(a))
+			// Picking needs a terminal to pick on, and --json output must not
+			// be interleaved with a list.
+			if len(wanted) == 0 && (!interactive() || flagJSON) {
+				return fail("no mod given; name the mods to remove (run `modharbor list` to see them)")
+			}
 			inst, err := resolveInstance(a, []string{instRef})
 			if err != nil {
 				return err
@@ -285,7 +324,20 @@ back; pass --purge to delete them instead. Without a terminal to confirm on,
 				return fail("%v", err)
 			}
 
-			matched, problems := matchMods(rows, wanted)
+			var matched []ScannedMod
+			var problems []string
+			if len(wanted) == 0 {
+				var ok bool
+				matched, ok = pickInstalledMods(rows)
+				if !ok || len(matched) == 0 {
+					ui.Blank()
+					ui.Info("nothing selected; nothing was removed")
+					ui.Blank()
+					return nil
+				}
+			} else {
+				matched, problems = matchMods(rows, wanted)
+			}
 			if len(problems) > 0 {
 				for _, p := range problems {
 					ui.Warn("%s", p)

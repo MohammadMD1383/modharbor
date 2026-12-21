@@ -11,6 +11,10 @@ punctuation ("Mod Menu", "modmenu" and "mod-menu" are the same), but it never
 guesses from a prefix: a name that matches nothing or more than one jar is an
 error that lists the candidates.
 
+With no mod named, remove lists the installed mods in a terminal so you can
+pick the ones to remove (nothing is preselected). Without a terminal a name is
+required.
+
 Removed jars are moved to mods/.modharbor-backup/removed/ so they can be put
 back; pass --purge to delete them instead. Without a terminal to confirm on,
 --yes is required.
@@ -18,7 +22,7 @@ back; pass --purge to delete them instead. Without a terminal to confirm on,
 ## Usage
 
 ```text
-modharbor remove <mod...> [instance] [flags]
+modharbor remove [mod...] [instance] [flags]
 ```
 
 Aliases: `rm`, `uninstall`
@@ -29,6 +33,7 @@ Aliases: `rm`, `uninstall`
 modharbor remove sodium
 modharbor remove sodium zoomify --dry-run
 modharbor remove sodium-fabric-0.8.9+mc26.1.1.jar --yes
+modharbor remove --instance 26.3-fabric-mod   # pick from a list
 ```
 
 ## Flags

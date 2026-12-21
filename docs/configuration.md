@@ -54,6 +54,8 @@ The file is written with `0600` permissions because it can hold API keys.
 | `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` | where config, state and cache live |
 | `NO_COLOR` | disable colour (same as `--no-color`) |
 | `CLICOLOR_FORCE=1` | force colour when piped (same as `--color`) |
+| `MODHARBOR_NONINTERACTIVE=1` | never ask; take every default, as without a terminal |
+| `MODHARBOR_NO_PICKER=1` | ask with the numbered prompt instead of the [arrow-key list](concepts.md#choosing-from-a-list) |
 
 ## Global flags
 

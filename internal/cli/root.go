@@ -187,6 +187,7 @@ Start here:
 		newVersionCmd(),
 		newSelfUpdateCmd(),
 	)
+	registerCompletions(root)
 	return root
 }
 

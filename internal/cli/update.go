@@ -35,7 +35,9 @@ Only compatible builds are considered: a mod that has not yet published a
 verified by checksum and anything replaced is kept in a backup directory, so a
 bad update is always recoverable.
 
-Interactive by default: you choose which mods to apply. Use --all to accept
+Interactive by default: you choose which mods to apply. In a terminal that is
+an arrow-key list (space toggles, a/n select all/none, type to filter, enter
+applies, esc cancels); elsewhere it is a numbered prompt. Use --all to accept
 everything, or --dry-run to see the list first.
 `),
 		Example: examples(`
@@ -141,7 +143,13 @@ everything, or --dry-run to see the list first.
 				for i := range def {
 					def[i] = true
 				}
-				chosen, _ := p.MultiSelect("Select mods to update", names, def)
+				chosen, ok := p.MultiSelect("Select mods to update", names, def)
+				if !ok {
+					ui.Blank()
+					ui.Info("cancelled; nothing was updated")
+					ui.Blank()
+					return nil
+				}
 				if len(chosen) == 0 {
 					ui.Blank()
 					ui.Info("nothing selected")

@@ -15,7 +15,7 @@ on macOS, `~/.minecraft` on Linux) and lists what it sees:
 --8<-- "docs/examples/instances.txt"
 ```
 
-Two layouts show up here, and modharbor handles both:
+Three kinds of instance show up here, and modharbor handles them all:
 
 === "Shared folder (launcher default)"
 
@@ -37,6 +37,20 @@ Two layouts show up here, and modharbor handles both:
     ```console
     modharbor outdated 1.21.1
     ```
+
+=== "Other launchers"
+
+    Prism Launcher, the Modrinth App, the CurseForge app and ATLauncher keep
+    each instance in a folder of its own, with a manifest that names the
+    Minecraft version and loader. Their instances are listed with the launcher
+    beside them; refer to one by its folder name, or by its path:
+
+    ```console
+    modharbor outdated "Fabulously Optimized"
+    ```
+
+    A portable MultiMC or Prism is not found on its own; see
+    [instances](concepts.md#instances) for how to add it.
 
 If your Minecraft lives somewhere unusual, pass `--minecraft <dir>` (or set it
 once with `modharbor config set minecraftDir <dir>`). To avoid typing the

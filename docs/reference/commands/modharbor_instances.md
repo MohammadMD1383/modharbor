@@ -4,10 +4,15 @@
 
 List the Minecraft instances modharbor can see.
 
-Discover every instance under the Minecraft directory.
+Discover every instance under the Minecraft directory, plus the instances of
+Prism Launcher, the Modrinth App, the CurseForge app and ATLauncher when they
+are installed in their default locations. Add other instance folders, such as
+a portable MultiMC, with `modharbor config set instanceRoots <path>`.
 
 The Minecraft version is read from launcher metadata when available, which is
 what makes migration correct for launchers that use names like "26.3-fabric-mod".
+An id that two launchers share is shown with the launcher in front of it, as
+in "prism:1.21.1"; pass that to pick the instance.
 
 ## Usage
 

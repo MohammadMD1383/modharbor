@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MohammadMD1383/modharbor/internal/app"
 	"github.com/MohammadMD1383/modharbor/internal/config"
 	"github.com/MohammadMD1383/modharbor/internal/hashutil"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
@@ -459,6 +460,16 @@ func setModTime(t *testing.T, path string, when time.Time) {
 	}
 }
 
+// isolateLauncherRoots keeps the developer's own Prism, Modrinth App and
+// CurseForge instances out of every listing and id match.
+func isolateLauncherRoots(t *testing.T) {
+	t.Helper()
+	t.Setenv("MODHARBOR_INSTANCE_ROOTS", "")
+	prev := app.LauncherRoots
+	app.LauncherRoots = func() []string { return nil }
+	t.Cleanup(func() { app.LauncherRoots = prev })
+}
+
 // writeTestConfig redirects config, state and cache away from the developer's
 // home directory and points the Modrinth client at the fake server.
 //
@@ -473,6 +484,7 @@ func writeTestConfig(t *testing.T, mcDir, apiBase string) {
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "cache"))
 	t.Setenv("MODHARBOR_MINECRAFT_DIR", mcDir)
+	isolateLauncherRoots(t)
 
 	cfgDir := filepath.Join(home, "config", "modharbor")
 	if err := os.MkdirAll(cfgDir, 0o755); err != nil {

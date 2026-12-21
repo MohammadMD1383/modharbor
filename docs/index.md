@@ -14,8 +14,10 @@ It updates them, moves them to a new Minecraft version, and keeps a snapshot of
 everything it replaces so one command puts things back.
 
 It works with the folders the **official launcher** and **TLauncher** create
-(`.minecraft/mods` or `.minecraft/versions/<id>/mods`). One static binary for
-Windows, macOS and Linux.
+(`.minecraft/mods` or `.minecraft/versions/<id>/mods`), with the instances of
+**Prism Launcher**, **MultiMC**, the **Modrinth App**, the **CurseForge app**
+and **ATLauncher**, and with any folder that has a `mods` folder in it. One
+static binary for Windows, macOS and Linux.
 
 ```console
 --8<-- "docs/examples/outdated.txt"

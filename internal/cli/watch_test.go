@@ -266,6 +266,7 @@ func isolateUserEnv(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("MODHARBOR_MINECRAFT_DIR", t.TempDir())
+	isolateLauncherRoots(t)
 }
 
 func writeTestJSON(t *testing.T, path string, v any) {

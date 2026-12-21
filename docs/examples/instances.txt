@@ -10,4 +10,5 @@ $ modharbor instances
   .minecraft                    1.21.1  fabric 0.16.10     2  official
   fabric-loader-0.16.10-1.21.1  1.21.1  fabric 0.16.10     6  —
   fabric-loader-0.16.10-1.21.4  1.21.4  fabric 0.16.10     0  —
+  Fabulously Optimized          1.21.1  fabric 0.16.10     3  Prism
 

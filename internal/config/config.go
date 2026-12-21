@@ -21,6 +21,11 @@ type Config struct {
 	// DefaultInstance is used when no instance is given on the command line.
 	DefaultInstance string `json:"defaultInstance,omitempty"`
 
+	// InstanceRoots are extra folders to search for instances: a launcher's
+	// instances folder (a portable MultiMC or Prism install, say) or a single
+	// instance folder. Installed launchers are found without it.
+	InstanceRoots []string `json:"instanceRoots,omitempty"`
+
 	// CacheDir holds the content-addressed blob cache.
 	CacheDir string `json:"cacheDir,omitempty"`
 

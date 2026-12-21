@@ -78,8 +78,8 @@ func resolveInstance(a *app.App, args []string) (*instance.Info, error) {
 	ref, err := requireInstanceArg(args)
 	if fi, statErr := os.Stat(ref); ref == "" || statErr != nil || !fi.IsDir() {
 		// Not a direct path, so the instance has to come from the Minecraft
-		// folder; say so plainly if there is none.
-		if dirErr := checkMinecraftDir(a); dirErr != nil {
+		// folder or another launcher's; say so plainly if there is neither.
+		if dirErr := checkMinecraftDir(a); dirErr != nil && len(a.InstanceRoots()) == 0 {
 			return nil, dirErr
 		}
 	}

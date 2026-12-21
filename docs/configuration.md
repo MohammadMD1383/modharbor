@@ -33,6 +33,7 @@ The file is written with `0600` permissions because it can hold API keys.
 | --- | --- | --- |
 | `minecraftDir` | auto-detected | Minecraft directory. Detection tries `$MODHARBOR_MINECRAFT_DIR`, `%APPDATA%\.minecraft`, `~/.minecraft`, `~/Library/Application Support/minecraft`, the CurseForge and MultiMC folders, and takes the first with a `versions` folder. |
 | `defaultInstance` | none | Instance used when a command is not given one. |
+| `instanceRoots` | none | More folders to search for instances: a launcher's `instances` folder (a portable MultiMC or Prism, say) or a single instance folder. Separate several with `:` (`;` on Windows). Installed Prism, Modrinth App, CurseForge and ATLauncher instances are found without it; see [instances](concepts.md#instances). |
 | `channel` | `release` | Lowest release channel to install: `release`, `beta` or `alpha`. |
 | `concurrency` | `6` | Parallel downloads and lookups. |
 | `modrinth.url` | `https://api.modrinth.com/v2` | Modrinth API base URL. Read-only in `config set`; edit `modrinth.baseUrl` in the file to point at a mirror. |
@@ -46,6 +47,7 @@ The file is written with `0600` permissions because it can hold API keys.
 | Variable | Effect |
 | --- | --- |
 | `MODHARBOR_MINECRAFT_DIR` | Minecraft directory, ahead of auto-detection |
+| `MODHARBOR_INSTANCE_ROOTS` | more instance folders to search, added to `instanceRoots` (same separator) |
 | `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` | where config, state and cache live |
 | `NO_COLOR` | disable colour (same as `--no-color`) |
 | `CLICOLOR_FORCE=1` | force colour when piped (same as `--color`) |

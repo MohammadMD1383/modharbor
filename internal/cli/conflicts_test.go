@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -51,6 +52,7 @@ type catalogFake struct {
 	*httptest.Server
 	titles   map[string]string
 	builds   map[string][]catalogBuild // slug -> oldest first
+	mu       sync.Mutex
 	requests []string
 }
 
@@ -90,7 +92,9 @@ func (f *catalogFake) version(slug string, i int) map[string]any {
 
 func (f *catalogFake) serve(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
+	f.mu.Lock()
 	f.requests = append(f.requests, p)
+	f.mu.Unlock()
 	switch {
 	case strings.HasPrefix(p, "/files/"):
 		for slug, bs := range f.builds {

@@ -73,10 +73,20 @@ func executeCLI(t *testing.T, args ...string) (code int, stdout, stderr string) 
 	return code, stdout, stderr
 }
 
+func resetGlobalFlags() {
+	flagConfig, flagMinecraft, flagInstance = "", "", ""
+	flagJSON, flagNoColour, flagForceColour, flagQuiet, flagVerbose, flagOffline = false, false, false, false, false, false
+	flagChannel, flagLoader, flagMCVersion = "", "", ""
+}
+
 // captureStreams points os.Stdout, os.Stderr and the internal/ui writers at
 // pipes, runs fn, and returns what each stream received.
 func captureStreams(t *testing.T, fn func()) (stdout, stderr string) {
 	t.Helper()
+	// Global flags outlive the command that parsed them; a test that calls a
+	// command's internals directly must not inherit --json or --offline from
+	// whichever test ran a command before it.
+	t.Cleanup(resetGlobalFlags)
 
 	origOut, origErr := os.Stdout, os.Stderr
 	outR, outW := newPipe(t)

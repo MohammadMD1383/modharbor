@@ -1,12 +1,16 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strings"
 
+	"github.com/MohammadMD1383/modharbor/internal/app"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
+	"github.com/MohammadMD1383/modharbor/internal/provider/modrinth"
 	"github.com/MohammadMD1383/modharbor/internal/resolver"
+	"github.com/MohammadMD1383/modharbor/internal/side"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
 	"github.com/spf13/cobra"
 )
@@ -28,6 +32,10 @@ Identities come from the local cache, so repeat runs are instant. A jar is
 still listed even when nothing upstream matches it, marked with a dim dot,
 because knowing what is installed matters more than knowing what it resolved
 to. Pass --offline to guarantee no network requests.
+
+The SIDE column says whether a mod runs on the client, the server or both, as
+declared on its Modrinth page or, failing that, in the jar itself. "?" means
+neither says.
 `),
 		Example: examples(`
   modharbor list
@@ -48,6 +56,7 @@ to. Pass --offline to guarantee no network requests.
 			if err != nil {
 				return fail("%v", err)
 			}
+			fillSides(cmd.Context(), a, rows)
 
 			if flagJSON {
 				return printJSON(newScanJSON(inst, rows))
@@ -63,9 +72,9 @@ to. Pass --offline to guarantee no network requests.
 			ui.Heading("Installed mods", inst.Label())
 			ui.Blank()
 
-			tab := ui.NewTable("", "MOD", "VERSION", "SIZE", "ID")
+			tab := ui.NewTable("", "MOD", "VERSION", "SIDE", "SIZE", "ID")
 			tab.Align(0, ui.AlignRight)
-			tab.Align(3, ui.AlignRight)
+			tab.Align(4, ui.AlignRight)
 
 			for _, r := range rows {
 				if r.Method == resolver.MethodUnmatched && onlyKnown {
@@ -79,11 +88,12 @@ to. Pass --offline to guarantee no network requests.
 					marker,
 					truncateName(r.Title, 32),
 					ui.Muted(orDash(r.Version)),
+					sideCell(r.Side),
 					ui.Faint(ui.HumanBytes(r.Size)),
 					ui.Faint(orDash(r.ModID)),
 				)
 			}
-			tab.Footer("", fmt.Sprint(identified), "identified", ui.HumanBytes(totalSize(rows)), "")
+			tab.Footer("", fmt.Sprint(identified), "identified", "", ui.HumanBytes(totalSize(rows)), "")
 			tab.Render()
 
 			if len(rows) == 0 {
@@ -101,6 +111,42 @@ to. Pass --offline to guarantee no network requests.
 	cmd.Flags().BoolVar(&onlyKnown, "known", false, "hide mods with no upstream match")
 	cmd.Flags().BoolVar(&force, "force", false, "re-resolve identities")
 	return cmd
+}
+
+// fillSides sets each row's Side from its Modrinth project's declarations,
+// fetched in one batched request (or read from the state cache, which is all
+// --offline uses), falling back to the jar's own environment.
+func fillSides(ctx context.Context, a *app.App, rows []ScannedMod) {
+	var ids []string
+	for _, r := range rows {
+		if r.ProjectID != "" && (r.Provider == "" || r.Provider == "modrinth") {
+			ids = append(ids, r.ProjectID)
+		}
+	}
+	var mr *modrinth.Client
+	if !flagOffline {
+		mr = a.MR()
+	}
+	st, _ := a.State()
+	declared := side.Lookup(ctx, mr, st, ids)
+	if st != nil {
+		if err := st.Save(); err != nil {
+			ui.Warn("could not save cache: %v", err)
+		}
+	}
+	for i := range rows {
+		d := declared[rows[i].ProjectID]
+		rows[i].Side = string(d.Side(rows[i].jarEnv))
+	}
+}
+
+// sideCell renders a side compactly for the list table.
+func sideCell(s string) string {
+	label := side.Side(s).Label()
+	if label == "?" {
+		return ui.Faint(label)
+	}
+	return ui.Muted(label)
 }
 
 func totalSize(rows []ScannedMod) int64 {

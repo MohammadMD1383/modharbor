@@ -15,6 +15,18 @@ not publish is copied into the pack's `overrides/mods` with its own hashes.
 Configs, resource packs and shader packs are included unless you pass
 `--include-overrides=false`. `--name` sets the pack name.
 
+Each mod's `env` in the manifest records whether a client or a server needs it
+(`required`, `optional` or `unsupported`), taken from its Modrinth project or,
+when Modrinth does not say, from the jar's own metadata (`environment` in
+`fabric.mod.json`, `minecraft.environment` in `quilt.mod.json`, Forge's
+`displayTest`). A mod neither source describes gets no `env`, which launchers
+read as required on both sides.
+
+`--side server` leaves client-only mods (minimaps, shaders, HUDs) out of the
+pack, for building a dedicated server; `--side client` does the reverse. Mods
+whose side is unknown are always kept. The ones left out are listed after the
+export.
+
 ## Import
 
 ```sh

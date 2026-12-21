@@ -35,6 +35,12 @@ type ScannedMod struct {
 	// Corrupt marks a file that is not a readable jar (truncated download,
 	// wrong file type). It is never matched by name.
 	Corrupt bool `json:"corrupt,omitempty"`
+	// Side is where the mod runs: client, server, both or unknown. Only
+	// commands that ask for it (list) fill it in; see fillSides.
+	Side string `json:"side,omitempty"`
+
+	// jarEnv is the environment the jar declares, the fallback for Side.
+	jarEnv string
 }
 
 type scanJSON struct {
@@ -195,6 +201,7 @@ func scanInstance(ctx context.Context, a *app.App, inst *instance.Info, force bo
 			row.Version = c.Meta.Version
 			row.Loader = string(c.Meta.Loader)
 			row.Deps = sortedKeys(c.Meta.DependsOn)
+			row.jarEnv = c.Meta.Environment
 		}
 		if c.Path != "" && !resolver.IsReadableJar(c.Path) {
 			row.Corrupt = true
@@ -237,6 +244,7 @@ func toScannedMod(r resolver.Result) ScannedMod {
 		row.ModID = c.Meta.ModID
 		row.Loader = string(c.Meta.Loader)
 		row.Deps = sortedKeys(c.Meta.DependsOn)
+		row.jarEnv = c.Meta.Environment
 		if row.Title == "" {
 			row.Title = c.Meta.Name
 		}

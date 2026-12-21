@@ -12,6 +12,7 @@ import (
 	"github.com/MohammadMD1383/modharbor/internal/instance"
 	"github.com/MohammadMD1383/modharbor/internal/migrate"
 	"github.com/MohammadMD1383/modharbor/internal/resolver"
+	"github.com/MohammadMD1383/modharbor/internal/side"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
 	"github.com/spf13/cobra"
 )
@@ -27,6 +28,7 @@ func newMigrateCmd() *cobra.Command {
 		yes            bool
 		quietSummary   bool
 		yesToAll       bool
+		sideFlag       string
 	)
 
 	cmd := &cobra.Command{
@@ -49,6 +51,12 @@ For each mod found in the source instance, modharbor:
 Mods with no compatible upstream build are reported with the reason. Mods that
 cannot be identified at all are left alone unless --copy-unknown is passed.
 
+Pass --side server to build a dedicated server's mod set from a client
+instance: client-only mods (minimaps, shaders, HUDs) are skipped and reported.
+--side client does the reverse. The side comes from the project's Modrinth
+page, or the jar's own metadata when Modrinth does not say; a mod whose side
+is unknown is always kept.
+
 Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 `),
 		Example: examples(`
@@ -63,6 +71,9 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 
   # Carry configs as well as mods
   modharbor migrate 26.2-fabric-mod 26.3-fabric-mod --with-configs
+
+  # Build a dedicated server's mods from a client instance
+  modharbor migrate 26.3-fabric-mod 26.3-server --side server
 `),
 		Args: cobra.RangeArgs(2, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -72,6 +83,10 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 			}
 			if channel != "" {
 				a.Config.Update.Channel = channel
+			}
+			target, err := side.Parse(sideFlag)
+			if err != nil {
+				return fail("%v", err)
 			}
 
 			src, err := a.ResolveInstance(args[0])
@@ -115,6 +130,7 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 				AllowDowngrade: allowDowngrade,
 				Include:        include,
 				Exclude:        exclude,
+				Side:           target,
 			}
 
 			if !dryRun && !yes && !yesToAll && interactive() {
@@ -182,6 +198,7 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 	f.BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
 	f.BoolVar(&quietSummary, "quiet-summary", false, "print only the summary")
 	f.BoolVar(&withConfigs, "with-configs", false, "also copy config, defaultconfigs, resourcepacks and shaderpacks")
+	f.StringVar(&sideFlag, "side", "both", "only migrate mods that run on this side: client, server or both")
 	return cmd
 }
 
@@ -366,8 +383,12 @@ func renderMigration(src, dst *instance.Info, rep *migrate.Report, isPreview boo
 	if rep.Copied > 0 {
 		p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(rep.Copied), 4), ui.Muted("copied verbatim"))
 	}
-	if rep.Skipped > 0 {
-		p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(rep.Skipped), 4), ui.Warnc("no compatible build"))
+	otherSide := otherSideSkips(rep)
+	if n := rep.Skipped - otherSide; n > 0 {
+		p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(n), 4), ui.Warnc("no compatible build"))
+	}
+	if otherSide > 0 {
+		p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(otherSide), 4), ui.Muted("not for this side"))
 	}
 	if rep.Reinstalled > 0 {
 		p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(rep.Reinstalled), 4), ui.Muted("re-fetched from upstream"))
@@ -406,10 +427,10 @@ func renderMigration(src, dst *instance.Info, rep *migrate.Report, isPreview boo
 		}
 		ui.Blank()
 	}
-	if rep.Unmatched > 0 || rep.Skipped > 0 {
-		ui.Warn("%d mod(s) need a manual decision", rep.Unmatched+rep.Skipped)
+	if rep.Unmatched > 0 || rep.Skipped > otherSide {
+		ui.Warn("%d mod(s) need a manual decision", rep.Unmatched+rep.Skipped-otherSide)
 		for _, r := range rep.Results {
-			if r.Action == migrate.ActionSkip {
+			if r.Action == migrate.ActionSkip && !r.OtherSide {
 				ui.Task("skip", truncateName(r.Title, 30), ui.Faint(r.Reason))
 			}
 			if r.Action == migrate.ActionUnmatched {
@@ -419,6 +440,18 @@ func renderMigration(src, dst *instance.Info, rep *migrate.Report, isPreview boo
 		}
 		ui.Blank()
 	}
+}
+
+// otherSideSkips counts the mods left out by --side, which are deliberate
+// and so are reported apart from mods that have no compatible build.
+func otherSideSkips(rep *migrate.Report) int {
+	n := 0
+	for _, r := range rep.Results {
+		if r.Action == migrate.ActionSkip && r.OtherSide {
+			n++
+		}
+	}
+	return n
 }
 
 // actionState maps an action to the glyph used by ui.Task.

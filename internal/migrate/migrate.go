@@ -30,6 +30,7 @@ import (
 	"github.com/MohammadMD1383/modharbor/internal/modmeta"
 	"github.com/MohammadMD1383/modharbor/internal/provider/modrinth"
 	"github.com/MohammadMD1383/modharbor/internal/resolver"
+	"github.com/MohammadMD1383/modharbor/internal/side"
 	"github.com/MohammadMD1383/modharbor/internal/store"
 )
 
@@ -81,6 +82,9 @@ type Result struct {
 	// Warning is a note about a result that is not a failure, such as a
 	// build held back because a newer one needs a newer loader.
 	Warning string
+	// OtherSide marks a skip made by Options.Side: the mod does not run on
+	// the requested side, which is a deliberate omission, not a problem.
+	OtherSide bool
 
 	// sourceSHA1 is the hash of the jar being replaced, when known.
 	sourceSHA1 string
@@ -186,6 +190,10 @@ type Options struct {
 	Include []string
 	// Exclude lists project ids or slugs to skip.
 	Exclude []string
+	// Side restricts the migration to mods that run there: side.Server
+	// skips client-only mods, side.Client skips server-only ones. Empty or
+	// side.Both migrates everything.
+	Side side.Side
 }
 
 // ProgressSink receives progress from an engine run.
@@ -277,9 +285,11 @@ func (e *Engine) Run(ctx context.Context, src, dst *instance.Info, opts Options)
 		})
 	}
 	results := applyFilters(scoped.ResolveAll(ctx, cands), opts)
+	results, sideSkips := e.applySide(ctx, results, opts)
 
 	// For each identified mod, decide what the target should contain.
-	final := make([]Result, 0, len(results))
+	final := make([]Result, 0, len(results)+len(sideSkips))
+	final = append(final, sideSkips...)
 	for i, rr := range results {
 		if opts.Progress != nil {
 			opts.Progress.Step(PhasePlanning, i, len(results), resultTitle(rr))

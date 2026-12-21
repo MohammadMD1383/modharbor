@@ -15,6 +15,11 @@ real sha1 and sha512. The result always reinstalls exactly what you have.
 By default the instance's config, resourcepack and shaderpack directories are
 packaged too, so the pack recreates a working game rather than just its mods.
 
+Each mod's env in the manifest says whether a client or a server needs it,
+taken from its Modrinth project or, failing that, the jar's own metadata.
+Pass --side server to leave client-only mods out of the pack entirely (or
+--side client for the reverse); mods whose side is unknown are always kept.
+
 ## Usage
 
 ```text
@@ -32,6 +37,9 @@ modharbor export ./packs --include-overrides=false
 
 # Override the pack name recorded in the manifest
 modharbor export ./packs --name "My Favourite Pack"
+
+# A pack for a dedicated server, without client-only mods
+modharbor export ./packs --side server
 ```
 
 ## Flags
@@ -40,6 +48,7 @@ modharbor export ./packs --name "My Favourite Pack"
 | --- | --- | --- |
 | `--include-overrides` | `true` | package config, resourcepack and shaderpack directories too |
 | `--name <string>` |  | pack name recorded in the manifest |
+| `--side <string>` | `both` | only pack mods that run on this side: client, server or both |
 
 Every command also accepts the [global flags](global-flags.md) (`--instance`, `--json`, `--channel`, `--mc-version`, `--offline` and more).
 

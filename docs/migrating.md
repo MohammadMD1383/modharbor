@@ -51,6 +51,17 @@ Update the loader later and `modharbor update` will move them forward.
 | `--include <mod>` / `--exclude <mod>` | migrate only some mods, or skip some (repeatable) |
 | `--channel beta` | allow beta builds where no release exists yet |
 | `--allow-downgrade` | let the target end up with an older build than it has |
+| `--side server` / `--side client` | migrate only mods that run there, e.g. build a dedicated server from a client instance |
+
+## Client and server mods
+
+Some mods only make sense on one side: a minimap or shader mod does nothing on
+a dedicated server and can stop it from starting. `--side server` skips
+client-only mods and lists each one as `client-only mod; not needed on a
+server`; `--side client` skips server-only ones. The side comes from the mod's
+Modrinth project, or from the jar's own metadata when Modrinth does not say. A
+mod whose side is unknown is always migrated. `modharbor list` shows each mod's
+side in its `SIDE` column.
 
 If the target already has mods, the ones that match are kept or replaced by the
 right build, and anything replaced goes into a snapshot —

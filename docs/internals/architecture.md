@@ -38,6 +38,7 @@ from that ordering — you cannot pick a version until you know the project.
 | `store` | `store.go` | `state.json`: `Resolutions` keyed by SHA-1, a TTL `Cache`, and per-instance records. `sync.RWMutex` + atomic temp-file-and-rename writes |
 | `instance` | `instance.go` | `Discover`, `Load`, `Resolve`, `ModFiles`, `ParseTLauncherMods`, launcher sidecar parsing, Minecraft-version extraction |
 | `modmeta` | `modmeta.go`, `nested.go` | `Read` (four descriptor formats), `NormalizeName`, `GuessModIDFromFileName`, `ReadNested`, `ProvidedIDs` |
+| `side` | `side.go`, `lookup.go` | Client/server/both for a mod: `Of` (Modrinth `client_side`/`server_side` first, jar `environment` as fallback), `RunsOn`, the `.mrpack` `Env` pair, and `Lookup` (batched `/projects`, cached in the store) |
 | `hashutil` | `hash.go` | `Multi` (one-pass SHA-1/256/512), `SHA1File`, `Normalize`, `Verify` |
 | `resolver` | `resolve.go` | The identification chain and its corroboration rules |
 | `migrate` | `migrate.go`, `download.go`, `dedupe.go` | `Engine.Run`: plan, decide, download, back up, dedupe |

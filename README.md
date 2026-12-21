@@ -64,13 +64,13 @@ $ modharbor outdated 1.21.1
 
 | Command | |
 | --- | --- |
-| `instances`, `list`, `scan` | see instances and installed mods (`--known` hides unmatched jars) |
+| `instances`, `list`, `scan` | see instances and installed mods (`list` shows whether each runs on the client, server or both; `--known` hides unmatched jars) |
 | `outdated`, `update`, `watch` | check for and apply updates, or poll for new ones |
 | `doctor`, `deps` | find duplicates, missing or mismatched dependencies, wrong-version mods |
 | `search`, `info`, `add`, `remove` | find and install mods with their dependencies |
-| `migrate` | rebuild a mod list for a new Minecraft version |
+| `migrate` | rebuild a mod list for a new Minecraft version (`--side server` builds a dedicated server's from a client's) |
 | `rollback` | restore the jars the last change replaced |
-| `export`, `import` | Modrinth `.mrpack` modpacks |
+| `export`, `import` | Modrinth `.mrpack` modpacks, with accurate client/server `env` (`--side server` for server packs) |
 | `link`, `unlink`, `cache`, `config` | fix an identification, inspect state, change settings |
 
 Every command takes `--dry-run` where it changes something, and `--json` for

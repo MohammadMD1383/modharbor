@@ -59,8 +59,14 @@ type Meta struct {
 	DependsOn map[string]string
 	// Recommends maps mod ids to version ranges.
 	Recommends map[string]string
-	// Conflicts maps mod ids to version ranges.
+	// Conflicts maps mod ids to version ranges the mod is known to misbehave
+	// with but still loads alongside: Fabric "conflicts", NeoForge
+	// type="discouraged". The loader warns.
 	Conflicts map[string]string
+	// Breaks maps mod ids to version ranges the mod cannot run with: Fabric
+	// and Quilt "breaks", NeoForge type="incompatible". The loader refuses to
+	// start. Nil when the jar declares none.
+	Breaks map[string]string
 	// MinecraftVersion is the version declared in the metadata, if any.
 	MinecraftVersion string
 	// JavaVersion is the minimum Java major version, if declared.
@@ -283,6 +289,15 @@ func readFromZip(zr *zip.Reader) (*Meta, error) {
 		}
 	}
 
+	// NeoForge 20.5 and later name the descriptor neoforge.mods.toml.
+	if raw := readEntry(zr, "META-INF/neoforge.mods.toml"); raw != nil {
+		if m, ok := parseModsToml(string(raw)); ok {
+			m.Loader = LoaderNeoForge
+			meta = mergeMeta(meta, m)
+			found = true
+		}
+	}
+
 	if raw := readEntry(zr, "mcmod.info"); raw != nil {
 		if m, ok := parseMcModInfo(raw); ok {
 			if meta.ModID == "" {
@@ -365,6 +380,9 @@ func mergeMeta(dst, src *Meta) *Meta {
 	for k, v := range src.Conflicts {
 		dst.Conflicts[k] = v
 	}
+	for k, v := range src.Breaks {
+		addBreak(dst, k, v)
+	}
 	return dst
 }
 
@@ -405,10 +423,8 @@ func parseFabric(raw []byte) (*Meta, bool) {
 	for id, spec := range f.Conflicts {
 		m.Conflicts[id] = specString(spec)
 	}
-	for id := range f.Breaks {
-		if _, ok := m.Conflicts[id]; !ok {
-			m.Conflicts[id] = "*"
-		}
+	for id, spec := range f.Breaks {
+		addBreak(m, id, specString(spec))
 	}
 	// ">=8" style java dependency
 	if s, ok := f.Java[">=8"]; ok {
@@ -461,6 +477,14 @@ func parseFabricMinimal(raw []byte) (*Meta, bool) {
 			m.DependsOn[id] = specString(spec)
 		}
 	}
+	var breaks struct {
+		Breaks map[string]any `json:"breaks"`
+	}
+	if err := json.Unmarshal(raw, &breaks); err == nil {
+		for id, spec := range breaks.Breaks {
+			addBreak(m, id, specString(spec))
+		}
+	}
 	if m.Name == "" {
 		m.Name = m.ModID
 	}
@@ -470,7 +494,9 @@ func parseFabricMinimal(raw []byte) (*Meta, bool) {
 func parseQuilt(raw []byte) (*Meta, bool) {
 	var q quiltModJSON
 	if err := json.Unmarshal(raw, &q); err != nil {
-		return nil, false
+		// The published schema nests everything under a "quilt_loader"
+		// object; the flat shape above predates it.
+		return parseQuiltLoader(raw)
 	}
 	m := &Meta{
 		ModID:       q.ID,
@@ -505,7 +531,9 @@ func parseQuilt(raw []byte) (*Meta, bool) {
 			m.DependsOn[d.ID] = spec
 		case "optional", "recommended":
 			m.Recommends[d.ID] = spec
-		case "incompatible", "conflicting":
+		case "incompatible", "breaks":
+			addBreak(m, d.ID, spec)
+		case "conflicting", "conflicts":
 			m.Conflicts[d.ID] = spec
 		}
 	}
@@ -539,6 +567,7 @@ func parseModsToml(s string) (*Meta, bool) {
 		depModID   string
 		depRange   string
 		depMandate string
+		depType    string
 	)
 
 	flushDep := func() {
@@ -549,6 +578,21 @@ func parseModsToml(s string) (*Meta, bool) {
 		if rng == "" {
 			rng = "*"
 		}
+		// NeoForge states the relationship in type; Forge uses mandatory.
+		switch strings.ToLower(depType) {
+		case "required":
+			m.DependsOn[depModID] = rng
+		case "optional":
+			m.Recommends[depModID] = rng
+		case "incompatible":
+			addBreak(m, depModID, rng)
+		case "discouraged":
+			m.Conflicts[depModID] = rng
+		}
+		if depType != "" {
+			depModID, depRange, depMandate, depSub, depType = "", "", "", "", ""
+			return
+		}
 		switch strings.ToLower(depMandate) {
 		case "true":
 			m.DependsOn[depModID] = rng
@@ -557,17 +601,19 @@ func parseModsToml(s string) (*Meta, bool) {
 		default:
 			// NeoForge's two-level form lists relationships explicitly.
 			switch strings.ToLower(depKey) {
-			case "incompatible", "conflicting", "breaks":
+			case "incompatible", "breaks":
+				addBreak(m, depModID, rng)
+			case "conflicting":
 				m.Conflicts[depModID] = rng
 			default:
 				if strings.EqualFold(depSub, "incompatible") {
-					m.Conflicts[depModID] = rng
+					addBreak(m, depModID, rng)
 				} else {
 					m.Recommends[depModID] = rng
 				}
 			}
 		}
-		depModID, depRange, depMandate, depSub = "", "", "", ""
+		depModID, depRange, depMandate, depSub, depType = "", "", "", "", ""
 	}
 
 	for _, line := range strings.Split(s, "\n") {
@@ -633,8 +679,11 @@ func parseModsToml(s string) (*Meta, bool) {
 				depRange = v
 			case "mandatory":
 				depMandate = v
-			case "ordering", "type":
-				depMandate = v
+			case "type":
+				// required | optional | incompatible | discouraged. ordering
+				// (BEFORE / AFTER / NONE) says nothing about the relationship;
+				// treating it as one made every ordered dependency optional.
+				depType = v
 			}
 			continue
 		}

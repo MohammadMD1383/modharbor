@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/MohammadMD1383/modharbor/internal/app"
+	"github.com/MohammadMD1383/modharbor/internal/compat"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
 	"github.com/MohammadMD1383/modharbor/internal/migrate"
 	"github.com/MohammadMD1383/modharbor/internal/resolver"
@@ -110,6 +111,10 @@ type updateEntry struct {
 	Published  string  `json:"published,omitempty"`
 	Size       int64   `json:"size,omitempty"`
 	Confidence float64 `json:"confidence"`
+	// Warning explains a build held back to fit the rest of the set.
+	Warning string `json:"warning,omitempty"`
+	// Conflicts are declared incompatibilities the chosen build still has.
+	Conflicts []compat.Issue `json:"conflicts,omitempty"`
 }
 
 type outdatedJSON struct {
@@ -232,6 +237,22 @@ func renderOutdated(inst *instance.Info, plan *updatePlan) {
 	tab.Footer("", fmt.Sprint(len(plan.updates)), "to update", "", "")
 	tab.Render()
 
+	// Builds held back to fit the rest of the set, and what drove it.
+	held := 0
+	for _, r := range append(append([]migrate.Result(nil), plan.updates...), plan.current...) {
+		if r.Warning == "" {
+			continue
+		}
+		if held == 0 {
+			ui.Blank()
+		}
+		held++
+		ui.Task("warn", truncateName(r.Title, 30), ui.Warnc(r.Warning))
+	}
+	if held > 0 {
+		ui.Blank()
+	}
+
 	if plan.unmatched > 0 {
 		ui.Note("%d mod(s) were skipped because they have no upstream match", plan.unmatched)
 		ui.Blank()
@@ -249,6 +270,7 @@ func toUpdateEntries(results []migrate.Result) []updateEntry {
 			Mod: r.Title, Current: r.SourceVersion, Available: r.TargetVersion,
 			File: r.SourceFile, Target: r.TargetFile, Action: string(r.Action),
 			Reason: r.Reason, Size: r.Size, Confidence: r.Confidence,
+			Warning: r.Warning, Conflicts: r.Conflicts,
 		})
 	}
 	return out

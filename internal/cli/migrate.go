@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/MohammadMD1383/modharbor/internal/compat"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
 	"github.com/MohammadMD1383/modharbor/internal/migrate"
 	"github.com/MohammadMD1383/modharbor/internal/resolver"
@@ -45,8 +46,12 @@ For each mod found in the source instance, modharbor:
 
   1. identifies it (exact hash lookup where possible)
   2. finds the newest build for the target's Minecraft version and loader
-  3. downloads it and verifies the checksum
-  4. installs it, backing up anything it replaces
+  3. resolves the whole set together: each build's declared dependency ranges
+     and known conflicts (breaks / incompatible) must hold, so a mod whose
+     newest build would not load next to the others is held back to an older
+     one, and the plan says which constraint drove it
+  4. downloads it and verifies the checksum
+  5. installs it, backing up anything it replaces
 
 Mods with no compatible upstream build are reported with the reason. Mods that
 cannot be identified at all are left alone unless --copy-unknown is passed.
@@ -122,11 +127,15 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 			eng := migrate.New(a.MR(), resolver.New(resolver.Options{
 				Modrinth: a.MR(), Cache: st,
 			}), st)
+			defer eng.Close()
 
+			// Dry runs resolve the set too, so the preview shows the builds
+			// that will be installed and why any was held back.
 			opts := migrate.Options{
 				Channel:        a.Channel(),
 				CopyUnknown:    copyUnknown,
 				DryRun:         dryRun,
+				ResolveDryRun:  true,
 				AllowDowngrade: allowDowngrade,
 				Include:        include,
 				Exclude:        exclude,
@@ -149,7 +158,12 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 				}
 				renderMigration(src, dst, preview, true)
 				p := newPrompter(false)
-				if !p.Confirm("\n  Apply these changes?", false) {
+				question := "\n  Apply these changes?"
+				if n := hardConflicts(preview.Results); n > 0 {
+					ui.Warn("%d planned mod(s) conflict with the rest of the set and may stop the game from starting", n)
+					question = "\n  Apply these changes anyway?"
+				}
+				if !p.Confirm(question, false) {
 					ui.Blank()
 					ui.Info("nothing was changed")
 					return nil
@@ -177,6 +191,7 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 				return printJSON(migrationJSON{
 					Source: src.ID, Target: dst.ID, DryRun: rep.DryRun,
 					Summary: tallyOf(rep), Changes: toUpdateEntries(rep.Results),
+					Conflicts: conflictsOf(rep.Results), Notes: rep.Notes,
 				})
 			}
 			if quietSummary {
@@ -300,6 +315,10 @@ type migrationJSON struct {
 	DryRun  bool          `json:"dryRun"`
 	Summary tallyJSON     `json:"summary"`
 	Changes []updateEntry `json:"changes"`
+	// Conflicts are the declared incompatibilities the resolved set still
+	// contains; never null.
+	Conflicts []compat.Issue `json:"conflicts"`
+	Notes     []string       `json:"notes,omitempty"`
 }
 
 // tallyOf projects a report's counters into the JSON shape.
@@ -411,10 +430,13 @@ func renderMigration(src, dst *instance.Info, rep *migrate.Report, isPreview boo
 	p.Render()
 	ui.Blank()
 
+	for _, n := range rep.Notes {
+		ui.Note("%s", n)
+	}
 	if rep.DryRun {
 		ui.Info("dry run: nothing was written")
 		ui.Hint("re-run without --dry-run to apply")
-		if rep.Installed+rep.Replaced > 0 {
+		if rep.Installed+rep.Replaced > 0 && !rep.Resolved {
 			ui.Hint("dependency ranges are checked once the jars are downloaded; the real run may pick an older build")
 		}
 		ui.Blank()
@@ -618,4 +640,29 @@ func copyFileTo(src, dst string) error {
 		return err
 	}
 	return os.Rename(tmpName, dst)
+}
+
+// conflictsOf collects the declared incompatibilities left in a plan. The
+// result is never nil, so JSON shows `[]` rather than `null`.
+func conflictsOf(results []migrate.Result) []compat.Issue {
+	out := []compat.Issue{}
+	for _, r := range results {
+		out = append(out, r.Conflicts...)
+	}
+	return out
+}
+
+// hardConflicts counts planned results whose build still breaks, or is broken
+// by, another mod in the set.
+func hardConflicts(results []migrate.Result) int {
+	n := 0
+	for _, r := range results {
+		for _, c := range r.Conflicts {
+			if c.Hard() {
+				n++
+				break
+			}
+		}
+	}
+	return n
 }

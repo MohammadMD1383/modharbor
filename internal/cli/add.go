@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/MohammadMD1383/modharbor/internal/app"
+	"github.com/MohammadMD1383/modharbor/internal/compat"
 	"github.com/MohammadMD1383/modharbor/internal/config"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
 	"github.com/MohammadMD1383/modharbor/internal/modmeta"
@@ -66,8 +67,8 @@ is installed, and at least one project is required.
 				a.Config.Update.Channel = config.NormalizeChannel(channel)
 			}
 			instRef, projects := splitArgs(args, instanceIDs(a))
-			ask := interactive() && !yes && !flagJSON
-			if len(projects) == 0 && !ask {
+			pick := interactive() && !yes && !flagJSON
+			if len(projects) == 0 && !pick {
 				return fail("no project given; name one (or run `modharbor add` with no arguments in a terminal to search)")
 			}
 			inst, err := resolveInstance(a, []string{instRef})
@@ -77,7 +78,7 @@ is installed, and at least one project is required.
 			if err := requireMCVersion(inst); err != nil {
 				return err
 			}
-			if ask {
+			if pick {
 				var ok bool
 				if len(projects) == 0 {
 					projects, ok, err = searchAndPick(cmd.Context(), a, inst)
@@ -99,7 +100,24 @@ is installed, and at least one project is required.
 				inst.ID, inst.ModsDirOrDefault(), loaderName(inst.Type), a.Channel())
 
 			ctx := cmd.Context()
-			installed, skipped, err := installProjects(ctx, a, inst, projects, !noDeps, dryRun, a.Channel())
+			// A mod that cannot run next to something already installed (or
+			// planned) is installed only when the user says so; without a
+			// terminal to ask on, it is installed with a warning.
+			var ask func(string, []compat.Issue) bool
+			if !yes && !dryRun && !flagJSON && interactive() {
+				ask = func(title string, issues []compat.Issue) bool {
+					ui.Warn("%s conflicts with what is installed or planned:", title)
+					for _, is := range issues {
+						ui.Hint(is.Detail)
+					}
+					if newPrompter(false).Confirm(fmt.Sprintf("  Install %s anyway?", title), false) {
+						return true
+					}
+					ui.Note("%s left out", title)
+					return false
+				}
+			}
+			installed, skipped, err := installProjects(ctx, a, inst, projects, !noDeps, dryRun, a.Channel(), ask)
 			if err != nil {
 				return fail("%v", err)
 			}
@@ -131,6 +149,13 @@ is installed, and at least one project is required.
 				ui.Task(state, truncateName(f.name, 30), ui.OK(ui.Pad(f.version, w))+ui.Faint("  "+f.filename))
 				if f.note != "" {
 					ui.Hint(f.note)
+				}
+				for _, is := range f.conflicts {
+					if is.Hard() {
+						ui.Hint(ui.Warnc("conflict: " + is.Detail))
+					} else {
+						ui.Hint("conflict (the loader only warns): " + is.Detail)
+					}
 				}
 			}
 			for _, s := range skipped {
@@ -177,6 +202,9 @@ type installedMod struct {
 	dryRun bool
 	// note explains a build chosen over a newer one.
 	note string
+	// conflicts are declared incompatibilities between this build and what
+	// is installed or planned.
+	conflicts []compat.Issue
 }
 
 // installedModJSON is the wire contract for one entry of `add --json`.
@@ -191,6 +219,11 @@ type installedModJSON struct {
 	URL     string `json:"url,omitempty"`
 	Size    int64  `json:"size,omitempty"`
 	DryRun  bool   `json:"dryRun,omitempty"`
+	// Note explains a build chosen over a newer one.
+	Note string `json:"note,omitempty"`
+	// Conflicts lists declared incompatibilities with installed or planned
+	// mods; never null.
+	Conflicts []compat.Issue `json:"conflicts"`
 }
 
 // installedModsJSON converts a plan into its machine-readable form. The result
@@ -199,14 +232,16 @@ func installedModsJSON(mods []installedMod) []installedModJSON {
 	out := make([]installedModJSON, 0, len(mods))
 	for _, m := range mods {
 		out = append(out, installedModJSON{
-			Name:    m.name,
-			Version: m.version,
-			File:    m.filename,
-			SHA1:    m.sha1,
-			SHA512:  m.sha512,
-			URL:     m.url,
-			Size:    m.size,
-			DryRun:  m.dryRun,
+			Name:      m.name,
+			Version:   m.version,
+			File:      m.filename,
+			SHA1:      m.sha1,
+			SHA512:    m.sha512,
+			URL:       m.url,
+			Size:      m.size,
+			DryRun:    m.dryRun,
+			Note:      m.note,
+			Conflicts: append([]compat.Issue{}, m.conflicts...),
 		})
 	}
 	return out

@@ -270,9 +270,8 @@ func TestUpdateDryRunWritesNothing(t *testing.T) {
 		t.Fatalf("update --dry-run: %v\n%s", err, out)
 	}
 
-	if n := fx.downloads(); n != 0 {
-		t.Errorf("update --dry-run downloaded %d jar(s)", n)
-	}
+	// The plan resolves the mod set, which reads the candidate jars into a
+	// scratch directory; mods/ itself must not change.
 	assertDirUnchanged(t, before, snapshotDir(t, modsDir))
 	mustContain(t, out, "mods/ is unchanged")
 }

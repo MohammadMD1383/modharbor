@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/MohammadMD1383/modharbor/internal/hashutil"
@@ -15,24 +14,32 @@ import (
 	"github.com/MohammadMD1383/modharbor/internal/verrange"
 )
 
-// Dependency ranges.
+// Dependency ranges and the mod set.
 //
 // Modrinth's version list only says which game versions and loaders a build
-// supports. The ranges a mod puts on its dependencies ("fabricloader
-// >=0.17.0", "sodium 0.6.x") live inside the jar, so the newest compatible
-// build can still refuse to start next to the loader or the other mods the
-// plan picked. doctor and deps report that afterwards; this pass prevents it.
+// supports. What a build needs from the other mods ("fabricloader >=0.17.0",
+// "sodium 0.9.x") and what it cannot run with (fabric.mod.json "breaks",
+// NeoForge type="incompatible", Modrinth "incompatible" dependencies) lives in
+// the jar and in the version record, so the newest compatible build of each
+// mod, picked on its own, can still refuse to start next to the loader or the
+// other mods the plan picked. doctor and deps report that afterwards; this
+// pass prevents it.
 //
-// Before anything is written, every jar the plan would install is fetched into
-// a scratch directory and its declared ranges are checked against the
-// instance's loader version and against the versions of the other mods in the
-// plan. A build that does not fit is swapped for the newest older build that
-// does. When none fits, a new mod is skipped with the reason and an update
-// keeps the installed jar, so a run never leaves the game unable to start
-// because of a range it could have read.
+// Every jar the plan would install is fetched into a scratch directory, and
+// the plan is handed to compat.Solve as one problem: each mod offers its
+// planned build and up to maxRetreat older compatible builds, newest first;
+// the jars that stay (kept, copied, or outside the plan) and the loader are
+// fixed. The solver backtracks over those candidates for a set in which every
+// declared range holds, reading an older jar only when the search reaches it.
+// A mod that cannot get its newest build is held back to the newest one that
+// fits and says which constraint drove it; when no set fits, a new mod is
+// skipped with the explanation and an update keeps the installed jar, so a
+// run never leaves the game unable to start because of a range it could have
+// read.
 //
-// Dry runs do not download jars, so their preview shows the newest builds;
-// the real run applies this pass and says which builds it held back.
+// The real run always does this. A dry run does it when Options.ResolveDryRun
+// is set (migrate --dry-run, update's plan); otherwise it shows the newest
+// builds without downloading anything.
 
 // maxRetreat bounds how many older builds of one project are fetched while
 // looking for one whose ranges fit.
@@ -118,178 +125,6 @@ func LoaderProblem(path string, inst *instance.Info) string {
 	return loaderProblem(readPlanJar(path), inst)
 }
 
-// reconcileRanges is the range pass described at the top of this file. jars
-// is a scratch directory owned by the caller.
-func (e *Engine) reconcileRanges(ctx context.Context, results []Result, src, dst *instance.Info, opts Options, jars string) {
-	plan := make([]planJar, len(results))
-	toCheck := 0
-	for i := range results {
-		if changes(results[i]) && results[i].DownloadURL != "" {
-			toCheck++
-		}
-	}
-	checked := 0
-	for i := range results {
-		r := &results[i]
-		switch {
-		case changes(*r) && r.DownloadURL != "":
-			if e.runProgress != nil {
-				e.runProgress.Step(PhaseChecking, checked, toCheck, r.Title)
-			}
-			path, err := e.fetchJar(observeDownload(ctx, e.runProgress, checked, toCheck, r.Title, false), jars, r.DownloadURL, r.SHA1, r.ExpectedSHA512)
-			checked++
-			if e.runProgress != nil {
-				e.runProgress.Step(PhaseChecking, checked, toCheck, r.Title)
-			}
-			if err != nil {
-				// materialize downloads it again and reports the failure.
-				continue
-			}
-			r.cachedJar = path
-			plan[i] = readPlanJar(path)
-		case r.Action == ActionKeep && r.TargetFile != "":
-			plan[i] = readPlanJar(filepath.Join(dst.ModsDirOrDefault(), r.TargetFile))
-		case r.Action == ActionCopy && r.SourceFile != "":
-			plan[i] = readPlanJar(filepath.Join(src.ModsDirOrDefault(), r.SourceFile))
-		}
-	}
-
-	// Pass 1: the loader. Nothing else in the plan can fix a build that needs
-	// a newer loader than the instance has.
-	for i := range results {
-		if !changes(results[i]) || plan[i].meta == nil {
-			continue
-		}
-		problem := loaderProblem(plan[i], dst)
-		if problem == "" {
-			continue
-		}
-		accept := func(p planJar) bool { return loaderProblem(p, dst) == "" }
-		if p, ok := e.retreat(ctx, &results[i], dst, opts, jars, accept); ok {
-			results[i].Warning = "newer builds need " + problem
-			plan[i] = p
-			continue
-		}
-		e.holdBack(&results[i], src, dst, "every recent build needs "+problem)
-		plan[i] = planJar{}
-	}
-
-	// Pass 2: the other mods. When one mod needs a version of another that
-	// the plan did not pick, an older build of the dependency is tried first
-	// (the dependent asked for it), then an older build of the dependent.
-	for i := range results {
-		if !changes(results[i]) || plan[i].meta == nil {
-			continue
-		}
-		deps := make([]string, 0, len(plan[i].meta.DependsOn))
-		for id := range plan[i].meta.DependsOn {
-			deps = append(deps, id)
-		}
-		sort.Strings(deps)
-		for _, dep := range deps {
-			spec := plan[i].meta.DependsOn[dep]
-			id := strings.ToLower(dep)
-			if id == loaderModID(dst.Type) || id == "minecraft" || id == "java" {
-				continue
-			}
-			j, have := providerOf(plan, i, id)
-			if j < 0 {
-				continue
-			}
-			if fits, _ := verrange.Satisfies(have, spec); fits {
-				continue
-			}
-			if changes(results[j]) {
-				accept := func(p planJar) bool {
-					v, ok := p.provides()[id]
-					fits, _ := verrange.Satisfies(v, spec)
-					return ok && fits && loaderProblem(p, dst) == ""
-				}
-				if p, ok := e.retreat(ctx, &results[j], dst, opts, jars, accept); ok {
-					results[j].Warning = fmt.Sprintf("held back: %s needs %s %s", results[i].Title, dep, spec)
-					plan[j] = p
-					continue
-				}
-			}
-			accept := func(p planJar) bool {
-				if p.meta == nil || loaderProblem(p, dst) != "" {
-					return false
-				}
-				s, ok := p.meta.DependsOn[dep]
-				if !ok {
-					return true
-				}
-				fits, _ := verrange.Satisfies(have, s)
-				return fits
-			}
-			if p, ok := e.retreat(ctx, &results[i], dst, opts, jars, accept); ok {
-				results[i].Warning = fmt.Sprintf("held back: newer builds need %s %s (planned: %s)", dep, spec, have)
-				plan[i] = p
-				break
-			}
-			results[i].Warning = fmt.Sprintf("needs %s %s but the plan has %s; run modharbor doctor afterwards", dep, spec, have)
-		}
-	}
-}
-
-// providerOf finds the result, other than skip, whose jar provides id.
-func providerOf(plan []planJar, skip int, id string) (int, string) {
-	for j, p := range plan {
-		if j == skip {
-			continue
-		}
-		if v, ok := p.provides()[id]; ok {
-			return j, v
-		}
-	}
-	return -1, ""
-}
-
-// retreat walks older compatible builds of r's project, newest first, and
-// switches r to the first one accept likes. In an in-place update it never
-// goes below the installed jar: reaching it means "keep what you have".
-func (e *Engine) retreat(ctx context.Context, r *Result, dst *instance.Info, opts Options, jars string, accept func(planJar) bool) (planJar, bool) {
-	vers, _ := e.compatibleVersions(ctx, r.ProjectID, dst, opts.Channel)
-	tried := 0
-	for k := range vers {
-		v := vers[k]
-		file, ok := v.PrimaryFile()
-		if !ok || strings.EqualFold(file.SHA1(), r.SHA1) {
-			continue
-		}
-		if r.sourceSHA1 != "" && strings.EqualFold(file.SHA1(), r.sourceSHA1) && r.SourceFile != "" &&
-			r.Action == ActionReplace {
-			// The installed build: keeping it is the fallback, not a pick.
-			return planJar{}, false
-		}
-		if tried >= maxRetreat {
-			break
-		}
-		tried++
-		url, err := e.mr.CDNURL(ctx, file)
-		if err != nil {
-			continue
-		}
-		path, err := e.fetchJar(ctx, jars, url, file.SHA1(), file.SHA512())
-		if err != nil {
-			continue
-		}
-		p := readPlanJar(path)
-		if !accept(p) {
-			continue
-		}
-		r.TargetVersion = v.VersionNumber
-		r.TargetFile = file.Filename
-		r.SHA1 = file.SHA1()
-		r.ExpectedSHA512 = file.SHA512()
-		r.Size = file.Size
-		r.DownloadURL = url
-		r.cachedJar = path
-		return p, true
-	}
-	return planJar{}, false
-}
-
 // holdBack gives up on changing r: an update keeps the installed jar, a new
 // install is skipped. reason says why.
 func (e *Engine) holdBack(r *Result, src, dst *instance.Info, reason string) {
@@ -306,11 +141,15 @@ func (e *Engine) holdBack(r *Result, src, dst *instance.Info, reason string) {
 }
 
 // compatibleVersions lists the builds for the target's game version and
-// loader on the requested channel, newest first.
+// loader on the requested channel, newest first. The list bestVersion
+// fetched while planning is reused.
 func (e *Engine) compatibleVersions(ctx context.Context, projectID string, dst *instance.Info, channel modrinth.Channel) ([]modrinth.Version, error) {
 	loader := loaderName(dst.Type)
 	if loader == "" {
 		loader = "fabric"
+	}
+	if vers, ok := e.recallVersions(projectID, dst, loader, channel); ok {
+		return vers, nil
 	}
 	opts := modrinth.VersionListOptions{Loaders: []string{loader}}
 	if dst.MCVersion != "" {
@@ -337,4 +176,26 @@ func (e *Engine) fetchJar(ctx context.Context, dir, url, sha1, sha512 string) (s
 		return "", err
 	}
 	return path, nil
+}
+
+// versionsKey identifies one compatible-version query.
+func versionsKey(projectID string, dst *instance.Info, loader string, channel modrinth.Channel) string {
+	return strings.Join([]string{projectID, dst.MCVersion, loader, string(channel)}, "|")
+}
+
+// rememberVersions keeps a compatible-version list for the range pass.
+func (e *Engine) rememberVersions(projectID string, dst *instance.Info, loader string, channel modrinth.Channel, vers []modrinth.Version) {
+	e.memoMu.Lock()
+	defer e.memoMu.Unlock()
+	if e.versionMemo == nil {
+		e.versionMemo = map[string][]modrinth.Version{}
+	}
+	e.versionMemo[versionsKey(projectID, dst, loader, channel)] = vers
+}
+
+func (e *Engine) recallVersions(projectID string, dst *instance.Info, loader string, channel modrinth.Channel) ([]modrinth.Version, bool) {
+	e.memoMu.Lock()
+	defer e.memoMu.Unlock()
+	vers, ok := e.versionMemo[versionsKey(projectID, dst, loader, channel)]
+	return vers, ok
 }

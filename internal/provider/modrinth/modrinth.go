@@ -67,6 +67,14 @@ type Dependency struct {
 	DependencyType string `json:"dependency_type"`
 }
 
+// Dependency types Modrinth uses in Dependency.DependencyType.
+const (
+	DependencyRequired     = "required"
+	DependencyOptional     = "optional"
+	DependencyIncompatible = "incompatible"
+	DependencyEmbedded     = "embedded"
+)
+
 // Version is one published release of a project.
 type Version struct {
 	ID            string       `json:"id"`

@@ -35,6 +35,10 @@ Only compatible builds are considered: a mod that has not yet published a
 verified by checksum and anything replaced is kept in a backup directory, so a
 bad update is always recoverable.
 
+The new builds are resolved together with the rest of the instance: a build
+whose declared dependency ranges or known conflicts do not fit the other mods
+is held back to the newest one that does, and the plan shows why.
+
 Interactive by default: you choose which mods to apply. In a terminal that is
 an arrow-key list (space toggles, a/n select all/none, type to filter, enter
 applies, esc cancels); elsewhere it is a numbered prompt. Use --all to accept
@@ -67,6 +71,7 @@ everything, or --dry-run to see the list first.
 			eng := migrate.New(a.MR(), resolver.New(resolver.Options{
 				Modrinth: a.MR(), Cache: st,
 			}), st)
+			defer eng.Close()
 
 			opts := migrate.Options{
 				Channel:        a.Channel(),
@@ -80,8 +85,12 @@ everything, or --dry-run to see the list first.
 			// results would leave the apply pass re-deciding against a folder
 			// it had just rewritten: every mod would come back as already
 			// current and the command would report an empty run.
+			// The plan resolves the set like the real run will, so the table
+			// shows the builds that will be installed and the constraint
+			// behind any that were held back.
 			planOpts := opts
 			planOpts.DryRun = true
+			planOpts.ResolveDryRun = true
 
 			plan, err := runPlanning(func(progress func(*migrate.Options)) (*migrate.Report, error) {
 				progress(&planOpts)
@@ -106,6 +115,11 @@ everything, or --dry-run to see the list first.
 				ui.Heading("Update check", inst.Label())
 				ui.Blank()
 				ui.Success("everything is up to date")
+				for _, r := range plan.Results {
+					if r.Action == migrate.ActionKeep && r.Warning != "" {
+						ui.Task("warn", truncateName(r.Title, 30), ui.Warnc(r.Warning))
+					}
+				}
 				if plan.Unmatched > 0 {
 					ui.Note("%d mod(s) have no upstream match", plan.Unmatched)
 				}
@@ -163,6 +177,7 @@ everything, or --dry-run to see the list first.
 				// would happen, not whether anything has happened yet.
 				planOpts = opts
 				planOpts.DryRun = true
+				planOpts.ResolveDryRun = true
 				if _, err := runPlanning(func(progress func(*migrate.Options)) (*migrate.Report, error) {
 					progress(&planOpts)
 					return eng.Run(cmd.Context(), inst, inst, planOpts)

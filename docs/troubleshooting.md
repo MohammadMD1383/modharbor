@@ -44,11 +44,29 @@ not met. Usually `modharbor update` fixes it, because the newer build declares
 the right range. If it needs a newer loader, install that loader version with
 the Fabric installer or your launcher.
 
-## A mod is "held back" or "newer builds need fabricloader …"
+## A mod is "held back"
 
-The newest build of that mod needs a newer Fabric Loader than the instance has.
-modharbor installed (or kept) the newest build that runs on your loader. Update
-the loader, then run `modharbor update`.
+The newest build of that mod declares something the rest of the set does not
+meet, and the message names it:
+
+- `needs fabricloader >=0.19.5 (installed: 0.16.0)` — it needs a newer loader.
+  modharbor installed (or kept) the newest build that runs on yours. Update the
+  loader, then run `modharbor update`.
+- `needs sodium 0.9.x (planned: 0.8.9), but no Sodium build for MC 26.1
+  matches` — it needs a version of another mod that is not published for your
+  Minecraft version yet. The older build works with what exists; `update` will
+  move it forward once the dependency catches up.
+- `breaks lithium <0.10` or `is marked incompatible with … on Modrinth` — the
+  newest build cannot run next to a mod you have.
+
+## doctor says two mods "cannot run together"
+
+One of them declares it breaks the other (`breaks` in `fabric.mod.json` or
+`quilt.mod.json`, `type="incompatible"` in NeoForge's mods file, or an
+`incompatible` dependency on Modrinth), and the installed versions fall in the
+declared range. The loader will refuse to start. doctor suggests an update that
+moves the other mod out of the range when one is available; otherwise remove one
+of the two. "conflicts with" (a warning) means the loader only warns.
 
 ## A mod is shown as unidentified
 

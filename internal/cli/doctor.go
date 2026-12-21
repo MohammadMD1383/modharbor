@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/MohammadMD1383/modharbor/internal/app"
+	"github.com/MohammadMD1383/modharbor/internal/compat"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
+	"github.com/MohammadMD1383/modharbor/internal/migrate"
 	"github.com/MohammadMD1383/modharbor/internal/modmeta"
 	"github.com/MohammadMD1383/modharbor/internal/resolver"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
@@ -31,6 +33,8 @@ type finding struct {
 	title    string
 	detail   string
 	fix      string
+	// issues are the declared incompatibilities behind a conflict finding.
+	issues []compat.Issue
 }
 
 // findingJSON is the wire shape of a finding. It is a separate type because
@@ -61,6 +65,9 @@ type doctorReport struct {
 	Errors    int       `json:"errors"`
 	Warnings  int       `json:"warnings"`
 	Findings  []finding `json:"findings"`
+	// Conflicts lists every declared incompatibility between installed
+	// mods (breaks / incompatible / conflicts), one entry per declaring side.
+	Conflicts []compat.Issue `json:"conflicts"`
 }
 
 func newDoctorCmd() *cobra.Command {
@@ -78,6 +85,9 @@ start with mods:
   · two jars that are the same mod, where one shadows the other
   · a mod left over from a different Minecraft version
   · a dependency requiring a newer loader than the instance has
+  · two mods that declare they cannot run together (fabric.mod.json or
+    quilt.mod.json "breaks", NeoForge type="incompatible", Modrinth
+    "incompatible"), with the declared range and a suggested fix
 
 With --fix, modharbor removes duplicate jars (keeping the newest) into a backup
 directory rather than deleting them outright.
@@ -112,9 +122,11 @@ directory rather than deleting them outright.
 				Instance:  inst.ID,
 				MCVersion: inst.MCVersion,
 				Loader:    loaderLabel(inst.Type),
+				Conflicts: []compat.Issue{},
 			}
 			for _, f := range findings {
 				rep.Findings = append(rep.Findings, f)
+				rep.Conflicts = append(rep.Conflicts, f.issues...)
 				switch f.severity {
 				case sevError:
 					rep.Errors++
@@ -268,12 +280,22 @@ func diagnose(ctx context.Context, a *app.App, inst *instance.Info, rows []Scann
 	}
 
 	// ── version compatibility ───────────────────────────────────────────
+	var plan *updatePlan
 	if inst.MCVersion != "" && !flagOffline {
-		plan, err := planUpdates(ctx, a, inst, rows, outcmdOptions{})
-		if err == nil {
+		if p, err := planUpdates(ctx, a, inst, rows, outcmdOptions{}); err == nil {
+			plan = p
 			out = append(out, plan.skipReasons...)
 		}
 	}
+
+	// ── declared conflicts ──────────────────────────────────────────────
+	// Pairs of installed mods where one says it cannot run with the other.
+	// Duplicate jars of one mod are reported above, not as a conflict.
+	var updates []migrate.Result
+	if plan != nil {
+		updates = plan.updates
+	}
+	out = append(out, conflictFindings(compat.FindConflicts(installedSet(ctx, a, inst, rows), nil), updates)...)
 
 	// ── leftovers from another Minecraft version ────────────────────────
 	// Uses the version the mod declares for itself, not the file name.

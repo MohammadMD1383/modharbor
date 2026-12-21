@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/MohammadMD1383/modharbor/internal/app"
+	"github.com/MohammadMD1383/modharbor/internal/compat"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
 	"github.com/MohammadMD1383/modharbor/internal/loadermeta"
 	"github.com/MohammadMD1383/modharbor/internal/migrate"
@@ -39,24 +40,26 @@ type blockedMod struct {
 }
 
 type upgradeJSON struct {
-	Source        string        `json:"source"`
-	From          string        `json:"from"`
-	To            string        `json:"to"`
-	Loader        string        `json:"loader"`
-	Ready         int           `json:"ready"`
-	Total         int           `json:"total"`
-	Blocked       []blockedMod  `json:"blocked"`
-	Unidentified  []string      `json:"unidentified"`
-	CheckOnly     bool          `json:"checkOnly"`
-	DryRun        bool          `json:"dryRun"`
-	Target        string        `json:"target,omitempty"`
-	TargetPath    string        `json:"targetPath,omitempty"`
-	TargetCreated bool          `json:"targetCreated"`
-	LauncherSteps []string      `json:"launcherSteps,omitempty"`
-	Summary       *tallyJSON    `json:"summary,omitempty"`
-	Changes       []updateEntry `json:"changes,omitempty"`
-	DoctorErrors  int           `json:"doctorErrors"`
-	DoctorWarns   int           `json:"doctorWarnings"`
+	Source        string         `json:"source"`
+	From          string         `json:"from"`
+	To            string         `json:"to"`
+	Loader        string         `json:"loader"`
+	Ready         int            `json:"ready"`
+	Total         int            `json:"total"`
+	Blocked       []blockedMod   `json:"blocked"`
+	Unidentified  []string       `json:"unidentified"`
+	CheckOnly     bool           `json:"checkOnly"`
+	DryRun        bool           `json:"dryRun"`
+	Target        string         `json:"target,omitempty"`
+	TargetPath    string         `json:"targetPath,omitempty"`
+	TargetCreated bool           `json:"targetCreated"`
+	LauncherSteps []string       `json:"launcherSteps,omitempty"`
+	Summary       *tallyJSON     `json:"summary,omitempty"`
+	Changes       []updateEntry  `json:"changes,omitempty"`
+	Conflicts     []compat.Issue `json:"conflicts,omitempty"`
+	Notes         []string       `json:"notes,omitempty"`
+	DoctorErrors  int            `json:"doctorErrors"`
+	DoctorWarns   int            `json:"doctorWarnings"`
 }
 
 func newUpgradeCmd() *cobra.Command {
@@ -147,6 +150,7 @@ has no build for the target version, so it can run from a script or schedule.
 				return fail("%v", err)
 			}
 			eng := migrate.New(a.MR(), resolver.New(resolver.Options{Modrinth: a.MR(), Cache: st}), st)
+			defer eng.Close()
 			baseOpts := migrate.Options{
 				Channel:     a.Channel(),
 				CopyUnknown: copyUnknown,
@@ -242,6 +246,7 @@ has no build for the target version, so it can run from a script or schedule.
 				if dst != nil {
 					o := baseOpts
 					o.DryRun = true
+					o.ResolveDryRun = true
 					if rep, err = runPlanning(func(progress func(*migrate.Options)) (*migrate.Report, error) {
 						progress(&o)
 						return eng.Run(cmd.Context(), src, dst, o)
@@ -329,6 +334,7 @@ has no build for the target version, so it can run from a script or schedule.
 			if flagJSON {
 				t := tallyOf(rep)
 				out.Summary, out.Changes = &t, toUpdateEntries(rep.Results)
+				out.Conflicts, out.Notes = conflictsOf(rep.Results), rep.Notes
 				out.Target, out.TargetPath, out.TargetCreated = dst.ID, dst.Path, created
 				return printJSON(out)
 			}

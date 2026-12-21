@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -84,14 +86,13 @@ func (a *App) MinecraftDir() string { return a.Config.MinecraftDirectory() }
 
 // ResolveInstance turns a user reference into an instance.
 func (a *App) ResolveInstance(ref string) (*instance.Info, error) {
-	root := a.MinecraftDir()
 	if ref == "" {
 		ref = a.Config.DefaultInstance
 	}
 	if ref == "" {
 		return nil, fmt.Errorf("no instance given and no defaultInstance configured")
 	}
-	inst, err := instance.Resolve(root, ref)
+	inst, err := a.InstanceSources().Resolve(ref)
 	if err != nil {
 		return nil, err
 	}
@@ -116,9 +117,33 @@ func (a *App) recordInstance(inst *instance.Info) {
 	_ = st.Save()
 }
 
-// Instances lists every discovered instance under the Minecraft directory.
+// Instances lists every discovered instance: those under the Minecraft
+// directory and those of other launchers.
 func (a *App) Instances() ([]*instance.Info, error) {
-	return instance.Discover(a.MinecraftDir())
+	return a.InstanceSources().Discover()
+}
+
+// InstanceSources says where instances are looked for.
+func (a *App) InstanceSources() instance.Sources {
+	return instance.Sources{MinecraftDir: a.MinecraftDir(), Roots: a.InstanceRoots()}
+}
+
+// LauncherRoots finds the instance folders of installed launchers. It is a
+// variable so tests can keep discovery away from the real home directory.
+var LauncherRoots = func() []string { return instance.LauncherRoots(instance.OSEnv()) }
+
+// InstanceRoots returns the launcher instance folders to search: the
+// instanceRoots setting, $MODHARBOR_INSTANCE_ROOTS, then those of installed
+// launchers.
+func (a *App) InstanceRoots() []string {
+	var roots []string
+	roots = append(roots, a.Config.InstanceRoots...)
+	for _, p := range filepath.SplitList(os.Getenv("MODHARBOR_INSTANCE_ROOTS")) {
+		if p = strings.TrimSpace(p); p != "" {
+			roots = append(roots, p)
+		}
+	}
+	return append(roots, LauncherRoots()...)
 }
 
 // EnsureStateDir creates the data directory.

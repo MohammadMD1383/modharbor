@@ -221,8 +221,8 @@ func positionalInstance(args []string, isInstance func(string) bool) (instRef st
 // argument (a unique prefix or fragment such as "1.21.1"); only exact ids
 // used to count, so "add sodium 1.21.1" treated "1.21.1" as a project.
 func instanceIDs(a *app.App) func(string) bool {
-	root := a.MinecraftDir()
-	return func(s string) bool { return instance.Matches(root, s) }
+	src := a.InstanceSources()
+	return func(s string) bool { return src.Matches(s) }
 }
 
 // ─── remove ─────────────────────────────────────────────────────────────────

@@ -12,6 +12,11 @@
 //	TLauncherAdditional.json  MC version, loader, per-mod CurseForge ids
 //	mmc-pack.json              MultiMC instance metadata
 //	instance.cfg               Prism / ATLauncher metadata
+//
+// Instances of Prism Launcher, MultiMC, the Modrinth App, the CurseForge app
+// and ATLauncher live in folders of their own (see launchers.go), and any
+// folder with a mods/ folder loads as a plain game directory (gamedir.go).
+// Sources combines the Minecraft directory with those launchers' folders.
 package instance
 
 import (
@@ -282,10 +287,19 @@ func Load(dir string) (*Info, error) {
 	if err != nil {
 		return nil, err
 	}
+	if inst, ok := loadLauncherInstance(abs); ok {
+		return inst, nil
+	}
 	jsonPath, err := findVersionJSON(abs)
 	if err != nil {
 		if inst, ok := loadGameDir(abs); ok {
 			return inst, nil
+		}
+		// A path to the mods folder itself means the instance around it.
+		if strings.EqualFold(filepath.Base(abs), "mods") {
+			if inst, err := Load(filepath.Dir(abs)); err == nil && samePath(inst.ModsDirOrDefault(), abs) {
+				return inst, nil
+			}
 		}
 		return nil, &os.PathError{Op: "load instance", Path: dir, Err: err}
 	}
@@ -584,23 +598,40 @@ func ModFiles(modsDir string) ([]string, error) {
 //	a bare version id ("26.3-fabric-mod")
 //	"current" for the single instance in the directory
 func Resolve(root, ref string) (*Info, error) {
+	return resolve(ref, func() ([]*Info, error) { return Discover(root) })
+}
+
+// looksLikePath reports whether ref is written as a path rather than an id.
+func looksLikePath(ref string) bool {
+	return strings.ContainsRune(ref, os.PathSeparator) || strings.ContainsRune(ref, '/') ||
+		strings.HasPrefix(ref, ".")
+}
+
+func resolve(ref string, discover func() ([]*Info, error)) (*Info, error) {
 	if ref == "" {
 		return nil, &os.PathError{Op: "resolve", Path: "", Err: os.ErrNotExist}
 	}
 
 	// Direct directory path.
-	if strings.ContainsRune(ref, os.PathSeparator) || strings.HasPrefix(ref, ".") {
+	if looksLikePath(ref) {
 		if inst, err := Load(ref); err == nil {
 			return inst, nil
 		}
 	}
 
-	instances, err := Discover(root)
+	instances, err := discover()
 	if err != nil {
+		// A bare folder name in the working directory still works.
+		if inst, lerr := loadExistingDir(ref); lerr == nil {
+			return inst, nil
+		}
 		return nil, err
 	}
 	if len(instances) == 0 {
-		return nil, os.ErrNotExist
+		if inst, lerr := loadExistingDir(ref); lerr == nil {
+			return inst, nil
+		}
+		return nil, &NotFoundError{Ref: ref}
 	}
 
 	if strings.EqualFold(ref, "current") || strings.EqualFold(ref, ".") {
@@ -637,7 +668,24 @@ func Resolve(root, ref string) (*Info, error) {
 			return nil, fmtMulti(ref, hits)
 		}
 	}
+	// Ids win over folders, so a folder in the working directory is only
+	// tried once no id matches.
+	if inst, err := loadExistingDir(ref); err == nil {
+		return inst, nil
+	}
 	return nil, &NotFoundError{Ref: ref}
+}
+
+// loadExistingDir loads ref as an instance folder when it is a directory.
+func loadExistingDir(ref string) (*Info, error) {
+	fi, err := os.Stat(ref)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.IsDir() {
+		return nil, os.ErrInvalid
+	}
+	return Load(ref)
 }
 
 // Matches reports whether ref names exactly one of the instances under root,

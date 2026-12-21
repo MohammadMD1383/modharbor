@@ -172,10 +172,15 @@ func newInstancesCmd() *cobra.Command {
 		Aliases: []string{"profiles"},
 		Short:   "List the Minecraft instances modharbor can see",
 		Long: strings.TrimSpace(`
-Discover every instance under the Minecraft directory.
+Discover every instance under the Minecraft directory, plus the instances of
+Prism Launcher, the Modrinth App, the CurseForge app and ATLauncher when they
+are installed in their default locations. Add other instance folders, such as
+a portable MultiMC, with ` + "`modharbor config set instanceRoots <path>`" + `.
 
 The Minecraft version is read from launcher metadata when available, which is
 what makes migration correct for launchers that use names like "26.3-fabric-mod".
+An id that two launchers share is shown with the launcher in front of it, as
+in "prism:1.21.1"; pass that to pick the instance.
 `),
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -183,7 +188,8 @@ what makes migration correct for launchers that use names like "26.3-fabric-mod"
 			if err != nil {
 				return fail("%v", err)
 			}
-			if err := checkMinecraftDir(a); err != nil {
+			roots := a.InstanceRoots()
+			if err := checkMinecraftDir(a); err != nil && len(roots) == 0 {
 				return err
 			}
 			insts, err := a.Instances()
@@ -217,6 +223,9 @@ what makes migration correct for launchers that use names like "26.3-fabric-mod"
 			if len(insts) == 0 {
 				ui.Warn("no instances found under %s", a.MinecraftDir())
 				return nil
+			}
+			for _, r := range roots {
+				verbosef("also searched %s", r)
 			}
 
 			tab := ui.NewTable("ID", "MC", "LOADER", "MODS", "LAUNCHER")

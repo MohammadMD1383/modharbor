@@ -56,6 +56,16 @@ cat > "$MC/launcher_profiles.json" <<'EOF'
 {"profiles":{"f1":{"name":"Fabric 1.21.1","type":"custom","lastVersionId":"fabric-loader-0.16.10-1.21.1","lastUsed":"2026-12-12T09:00:00.000Z"}},"version":3}
 EOF
 
+# A Prism Launcher instance, found in Prism's default data directory.
+PRISM="$XDG_DATA_HOME/PrismLauncher/instances/Fabulously Optimized"
+mkdir -p "$PRISM/.minecraft/mods"
+: > "$XDG_DATA_HOME/PrismLauncher/prismlauncher.cfg"
+printf '[General]\nname=Fabulously Optimized\n' > "$PRISM/instance.cfg"
+cat > "$PRISM/mmc-pack.json" <<'EOF'
+{"formatVersion":1,"components":[{"uid":"net.minecraft","version":"1.21.1"},{"uid":"net.fabricmc.fabric-loader","version":"0.16.10"}]}
+EOF
+cp "$MC"/versions/fabric-loader-0.16.10-1.21.1/mods/{sodium,lithium,iris}*.jar "$PRISM/.minecraft/mods/"
+
 rm -rf "$OUT"; mkdir -p "$OUT"
 cd "$HOME"
 c() {

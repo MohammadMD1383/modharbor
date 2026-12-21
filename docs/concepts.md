@@ -4,7 +4,7 @@
 
 An **instance** is a mods folder together with the Minecraft version and mod
 loader it belongs to. `modharbor instances` lists every one it can see under
-your Minecraft directory:
+your Minecraft directory and in the instance folders of other launchers:
 
 ```console
 --8<-- "docs/examples/instances.txt"
@@ -16,20 +16,50 @@ modharbor recognises:
 | --- | --- | --- |
 | Official launcher / TLauncher, shared folder | `.minecraft/mods` | the most recently played modded profile in `launcher_profiles.json` whose game directory is the default |
 | Official launcher / TLauncher, per-version folder | `.minecraft/versions/<id>/mods` | `versions/<id>/<id>.json`: its libraries (`intermediary`, `fabric-loader`, Forge, NeoForge), `inheritsFrom`, or the installer's id such as `fabric-loader-0.16.10-1.21.1` |
-| Prism Launcher / MultiMC | pass the instance folder as a path | `mmc-pack.json` / `instance.cfg`, when present |
+| Prism Launcher / MultiMC | `instances/<name>/.minecraft/mods` (or `minecraft/mods`) | the `net.minecraft` and loader components in `mmc-pack.json`; the display name from `instance.cfg` |
+| Modrinth App | `profiles/<name>/mods` | `game_version` and `loader` in `profile.json` |
+| CurseForge app | `Instances/<name>/mods` | `gameVersion` and `baseModLoader` in `minecraftinstance.json` |
+| ATLauncher | `instances/<name>/mods` | `id` and `launcher.loaderVersion` in `instance.json` |
+| Any other folder | `<folder>/mods` | `--mc-version` and `--loader` |
 
-Automatic discovery covers the official launcher and TLauncher layouts. Other
-launchers work when you pass the instance folder as a path; first-class
-support for Prism, the Modrinth App and the CurseForge app is tracked in
-[issue #13](https://github.com/MohammadMD1383/modharbor/issues/13).
+The instances of Prism, the Modrinth App, the CurseForge app and ATLauncher are
+found automatically when those launchers are installed in their default
+places:
+
+| Launcher | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| Prism Launcher | `%APPDATA%\PrismLauncher` | `~/Library/Application Support/PrismLauncher` | `~/.local/share/PrismLauncher`, or the Flatpak's `~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher` |
+| Modrinth App | `%APPDATA%\ModrinthApp` | `~/Library/Application Support/ModrinthApp` | `~/.local/share/ModrinthApp` |
+| CurseForge app | `%USERPROFILE%\curseforge\minecraft\Instances` | `~/Documents/curseforge/minecraft/Instances` | `~/curseforge/minecraft/Instances` |
+| ATLauncher | `%APPDATA%\ATLauncher` | `~/Library/Application Support/ATLauncher` | `~/.local/share/atlauncher`, or the Flatpak's data folder |
+
+Prism's `InstanceDir` setting is honoured, and the older `com.modrinth.theseus`
+folder of the Modrinth App is searched too. MultiMC is portable, so it has no
+default place: add its `instances` folder — or any other folder of instances,
+or a single instance folder — to the
+[`instanceRoots`](configuration.md#keys) setting:
+
+```sh
+modharbor config set instanceRoots ~/Apps/MultiMC/instances
+```
+
+Any folder that holds a `mods` folder can also be passed as a path, without
+any setup: `modharbor list ~/server`. When its manifest does not say which
+Minecraft version and loader it runs, add `--mc-version` and `--loader`.
+
+The Modrinth App's newer releases keep profile settings in a database rather
+than `profile.json`; their profiles are still listed, and need `--mc-version`
+and `--loader` the same way.
 
 ### Choosing an instance
 
 Every command that works on an instance takes it as its last argument, as
 `-i/--instance`, or from `defaultInstance` in the config. The reference can be
 the full id, a path, or **any unique part of the id**: `1.21.1` is enough when
-only one instance contains it. An ambiguous reference is an error rather than a
-guess:
+only one instance contains it. Launcher instances go by their folder name
+(`"Fabulously Optimized"`, or just `fabulously`); when that name is already
+taken by another instance, the launcher is put in front of it, as in
+`prism:1.21.1`. An ambiguous reference is an error rather than a guess:
 
 ```console
 --8<-- "docs/examples/ambiguous.txt"

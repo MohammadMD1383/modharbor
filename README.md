@@ -13,8 +13,11 @@ you what is outdated, broken or missing. It updates mods to builds made for
 release, and snapshots everything it replaces so one command undoes it.
 
 It works with the folders the official launcher and TLauncher create —
-`.minecraft/mods` or `.minecraft/versions/<id>/mods` — on Windows, macOS and
-Linux. Mods come from [Modrinth](https://modrinth.com); no account needed.
+`.minecraft/mods` or `.minecraft/versions/<id>/mods` — and finds the instances
+of Prism Launcher, MultiMC, the Modrinth App, the CurseForge app and
+ATLauncher too, on Windows, macOS and Linux; any other folder with a `mods`
+folder in it works when you pass its path. Mods come from
+[Modrinth](https://modrinth.com); no account needed.
 
 **📖 Documentation: <https://mohammadmd1383.github.io/modharbor/>**
 

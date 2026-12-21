@@ -246,6 +246,7 @@ func runConfigList(cmd *cobra.Command) error {
 			"file":            a.Paths.ConfigFile,
 			"minecraftDir":    a.MinecraftDir(),
 			"defaultInstance": a.Config.DefaultInstance,
+			"instanceRoots":   instanceRootsOrEmpty(a.Config.InstanceRoots),
 			"channel":         a.Config.Update.Channel,
 			"concurrency":     a.Concurrency(),
 			"modrinth":        map[string]any{"baseUrl": a.Config.Modrinth.BaseURL, "apiKey": boolSet(a.Config.Modrinth.APIKey)},
@@ -260,6 +261,9 @@ func runConfigList(cmd *cobra.Command) error {
 	l := ui.NewList()
 	l.Add("minecraftDir", ui.Path(a.MinecraftDir()))
 	l.Add("defaultInstance", valueOrDash(a.Config.DefaultInstance))
+	if len(a.Config.InstanceRoots) > 0 {
+		l.Add("instanceRoots", ui.Path(strings.Join(a.Config.InstanceRoots, string(os.PathListSeparator))))
+	}
 	l.Add("channel", ui.Muted(a.Config.Update.Channel))
 	l.Add("concurrency", ui.Muted(fmt.Sprint(a.Concurrency())))
 	l.Add("modrinth.url", ui.Muted(a.Config.Modrinth.BaseURL))
@@ -272,6 +276,13 @@ func runConfigList(cmd *cobra.Command) error {
 	ui.Hint("change one with `modharbor config set <key> <value>`")
 	ui.Blank()
 	return nil
+}
+
+func instanceRootsOrEmpty(r []string) []string {
+	if r == nil {
+		return []string{}
+	}
+	return r
 }
 
 func boolSet(s string) bool { return strings.TrimSpace(s) != "" }
@@ -297,6 +308,8 @@ func configLookup(a *app.App, key string) (string, bool) {
 		return c.MinecraftDirectory(), true
 	case "defaultinstance":
 		return c.DefaultInstance, true
+	case "instanceroots":
+		return strings.Join(c.InstanceRoots, string(os.PathListSeparator)), true
 	case "channel":
 		return c.Update.Channel, true
 	case "concurrency":
@@ -331,6 +344,20 @@ func configSet(a *app.App, key, value string) error {
 		}
 	case "defaultinstance":
 		c.DefaultInstance = value
+	case "instanceroots":
+		// Several folders are separated like PATH: ":" (";" on Windows).
+		var roots []string
+		for _, p := range filepath.SplitList(value) {
+			if p = strings.TrimSpace(p); p == "" {
+				continue
+			}
+			abs, err := filepath.Abs(expandHome(p))
+			if err != nil {
+				return err
+			}
+			roots = append(roots, abs)
+		}
+		c.InstanceRoots = roots
 	case "channel":
 		switch value {
 		case "release", "beta", "alpha":

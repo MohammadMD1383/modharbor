@@ -584,3 +584,41 @@ func TestIncludeMatchesProjectIDAndSlug(t *testing.T) {
 		})
 	}
 }
+
+// An installed pre-release built for this very game version is current, not
+// "no build for MC x" (issue #32's doctor output flagged Mod Menu rc.1 on
+// 26.4 that way).
+func TestInPlaceUpdateFollowsInstalledPrerelease(t *testing.T) {
+	f := newFakeMR(t)
+	f.addMod("modmenu", "modmenu", "Mod Menu", "26.4", "22.0.0-rc.1", "fabric")
+	vs := f.versions["modmenu"]
+	vs[0].VersionType = "beta"
+	f.versions["modmenu"] = vs
+
+	root := t.TempDir()
+	inst := makeInstance(t, root, "26.4-fabric-mod", "26.4", instance.TypeFabric)
+	writeJar(t, inst.ModsDirOrDefault(), "modmenu-22.0.0-rc.1.jar", "modmenu", "22.0.0-rc.1")
+	f.registerJarHash(t, filepath.Join(inst.ModsDirOrDefault(), "modmenu-22.0.0-rc.1.jar"), "modmenu")
+
+	rep, err := newEngine(t, f).Run(context.Background(), inst, inst, Options{DryRun: true, Channel: modrinth.ChannelRelease})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Results) != 1 {
+		t.Fatalf("results: %+v", rep.Results)
+	}
+	r := rep.Results[0]
+	if r.Action == ActionSkip || !strings.Contains(r.Warning, "beta channel") {
+		t.Fatalf("installed pre-release reported as %s (%q, warning %q)", r.Action, r.Reason, r.Warning)
+	}
+
+	// Migrating to another game version does not inherit the channel.
+	dst := makeInstance(t, root, "26.5-fabric-mod", "26.5", instance.TypeFabric)
+	rep, err = newEngine(t, f).Run(context.Background(), inst, dst, Options{DryRun: true, Channel: modrinth.ChannelRelease})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Results[0].Action != ActionSkip {
+		t.Fatalf("migration picked up a pre-release channel: %+v", rep.Results[0])
+	}
+}

@@ -102,6 +102,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mod names containing emoji or CJK characters (such as `Jade 🔍`) no longer
   push the rest of their table row out of alignment.
 - `doctor` no longer prints "0 warning(s), no errors" when it has only notes.
+- **An installed pre-release was reported as "no build for MC x"** (seen in
+  #32: Mod Menu 22.0.0-rc.1 on 26.4). When the jar you have is itself a beta
+  or alpha build for the instance's game version, `outdated`, `update` and
+  `doctor` now follow that mod's pre-release channel: it counts as current,
+  and newer pre-releases (rc.1 → rc.3) are offered, with a note saying so.
 
 ## [0.4.0] - 2026-12-16
 

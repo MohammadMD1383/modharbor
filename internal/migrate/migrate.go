@@ -538,6 +538,18 @@ func (e *Engine) decide(ctx context.Context, rr resolver.Result, dst *instance.I
 	// Ask the provider for the best compatible version.
 	best, reason := e.bestVersion(ctx, res.ProjectID, dst, opts.Channel)
 	if best == nil {
+		// The jar being checked may itself be a pre-release build for this
+		// very game version (Mod Menu 22.0.0-rc.1 on 26.4). Reporting that
+		// the mod "has no build for MC 26.4" would be wrong; follow the
+		// installed build's channel for this mod instead.
+		if ch, ok := e.installedPrerelease(ctx, rr, dst, dstIdx, opts.Channel); ok {
+			if b, _ := e.bestVersion(ctx, res.ProjectID, dst, ch); b != nil {
+				best = b
+				out.Warning = fmt.Sprintf("following the %s channel: the installed build is a pre-release", ch)
+			}
+		}
+	}
+	if best == nil {
 		out.Action = ActionSkip
 		out.Reason = reason
 		return out
@@ -676,6 +688,46 @@ func (e *Engine) bestVersion(ctx context.Context, projectID string, dst *instanc
 		return nil, "newest compatible version has no jar"
 	}
 	return &best, ""
+}
+
+// installedPrerelease reports the channel of the installed build when the
+// jar being decided is already in the target (an in-place update) and is a
+// beta or alpha build published for the target's game version and loader.
+func (e *Engine) installedPrerelease(ctx context.Context, rr resolver.Result, dst *instance.Info, dstIdx map[string]targetEntry, channel modrinth.Channel) (modrinth.Channel, bool) {
+	res := rr.Resolution
+	existing, ok := dstIdx[res.ProjectID]
+	if !ok || rr.Candidate.SHA1 == "" || !strings.EqualFold(existing.SHA1, rr.Candidate.SHA1) {
+		return "", false
+	}
+	loader := loaderName(dst.Type)
+	if loader == "" {
+		return "", false
+	}
+	opts := modrinth.VersionListOptions{Loaders: []string{loader}}
+	if dst.MCVersion != "" {
+		opts.GameVersions = []string{dst.MCVersion}
+	}
+	vers, err := e.mr.Versions(ctx, res.ProjectID, opts)
+	if err != nil {
+		return "", false
+	}
+	for _, v := range vers {
+		match := res.VersionID != "" && v.ID == res.VersionID
+		if !match {
+			if f, ok := v.PrimaryFile(); ok && strings.EqualFold(f.SHA1(), rr.Candidate.SHA1) {
+				match = true
+			}
+		}
+		if !match {
+			continue
+		}
+		ch := modrinth.Channel(v.VersionType)
+		if (ch == modrinth.ChannelBeta || ch == modrinth.ChannelAlpha) && !modrinth.AllowsChannel(v.VersionType, channel) {
+			return ch, true
+		}
+		return "", false
+	}
+	return "", false
 }
 
 // explainEmpty produces a reason when the version query returned nothing at

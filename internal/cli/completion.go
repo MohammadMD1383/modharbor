@@ -63,8 +63,14 @@ func registerCompletions(root *cobra.Command) {
 
 	for _, c := range root.Commands() {
 		switch c.Name() {
-		case "outdated", "doctor", "list", "deps", "rollback", "update", "scan", "watch":
+		case "outdated", "doctor", "list", "deps", "rollback", "update", "scan", "watch", "upgrade", "lock", "sync":
 			c.ValidArgsFunction = positional(inst)
+		case "schedule":
+			for _, sub := range c.Commands() {
+				if sub.Name() == "install" || sub.Name() == "remove" {
+					sub.ValidArgsFunction = positional(inst)
+				}
+			}
 		case "migrate":
 			c.ValidArgsFunction = positional(inst, inst)
 		case "export":
@@ -86,6 +92,9 @@ func registerCompletions(root *cobra.Command) {
 		// holds only the command's own flags until cobra merges in the
 		// inherited ones; LocalNonPersistentFlags would trigger that merge
 		// and change every usage line.
+		if c.Name() == "upgrade" {
+			_ = c.RegisterFlagCompletionFunc("into", inst)
+		}
 		if c.Flags().Lookup("channel") != nil {
 			_ = c.RegisterFlagCompletionFunc("channel", channels)
 		}

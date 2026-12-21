@@ -10,7 +10,9 @@ import (
 
 	"github.com/MohammadMD1383/modharbor/internal/hashutil"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
+	"github.com/MohammadMD1383/modharbor/internal/modmeta"
 	"github.com/MohammadMD1383/modharbor/internal/provider/modrinth"
+	"github.com/MohammadMD1383/modharbor/internal/side"
 )
 
 // RequiredMod is one mod an instance needs, plus whatever modharbor could
@@ -44,7 +46,14 @@ type RequiredMod struct {
 	// declarations, using the same vocabulary as the manifest's `env` map.
 	clientSide string
 	serverSide string
+	// jarEnv is the environment the jar itself declares (modmeta), the
+	// fallback when Modrinth has no answer.
+	jarEnv string
 }
+
+// Side is where this mod runs, from Modrinth when it knows and the jar's own
+// metadata otherwise.
+func (r RequiredMod) Side() side.Side { return side.Of(r.clientSide, r.serverSide, r.jarEnv) }
 
 // SourcePath is the mod's location on disk.
 func (r RequiredMod) SourcePath() string { return r.path }
@@ -89,10 +98,14 @@ func RequiredMods(ctx context.Context, mr *modrinth.Client, instancePath string)
 				return
 			}
 			out[i].SHA1 = sha1
+			if m, err := modmeta.Read(path); err == nil {
+				out[i].jarEnv = m.Environment
+			}
 			identify(ctx, mr, &out[i])
 		}(i, path)
 	}
 	wg.Wait()
+	describe(ctx, mr, out)
 
 	// A jar we could not read at all is worth reporting; one we merely failed
 	// to identify is not, because the export will carry it as an override.
@@ -134,34 +147,54 @@ func identify(ctx context.Context, mr *modrinth.Client, rm *RequiredMod) {
 	rm.ProjectID = ver.ProjectID
 	rm.VersionID = ver.ID
 	rm.file = file
-
-	proj, err := mr.Project(ctx, ver.ProjectID)
-	if err != nil {
-		// The manifest is valid without the side metadata; failing the whole
-		// export over a missing display name would be a poor trade.
-		return
-	}
-	rm.Title = proj.Title
-	rm.clientSide = proj.ClientSide
-	rm.serverSide = proj.ServerSide
 }
 
-// env renders Modrinth's client_side / server_side declarations into the
-// manifest's `env` map, which speaks the same vocabulary.
+// describe fills in each identified mod's title and side declarations from
+// its project, fetching every project in one batched request.
 //
-// An empty side means "both": Modrinth documents `required` as applying to
-// both environments. Emitting this wrongly makes a launcher skip a
-// server-side-only mod, so it is only written when we actually know it.
+// The manifest is valid without this metadata, so a failed lookup only
+// leaves the fields empty; failing the whole export over a display name
+// would be a poor trade.
+func describe(ctx context.Context, mr *modrinth.Client, mods []RequiredMod) {
+	if mr == nil {
+		return
+	}
+	var ids []string
+	for _, m := range mods {
+		if m.ProjectID != "" {
+			ids = append(ids, m.ProjectID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	projects, _ := mr.ProjectsBatch(ctx, ids)
+	byID := make(map[string]modrinth.Project, len(projects))
+	for _, p := range projects {
+		byID[p.ID] = p
+	}
+	for i := range mods {
+		p, ok := byID[mods[i].ProjectID]
+		if !ok {
+			continue
+		}
+		mods[i].Title = p.Title
+		mods[i].clientSide = p.ClientSide
+		mods[i].serverSide = p.ServerSide
+	}
+}
+
+// env renders the mod's side into the manifest's `env` map.
+//
+// Modrinth's client_side / server_side values are copied when they are valid
+// env values; Modrinth's "unknown" is not, so the jar's own environment fills
+// in then (see side.Env). Emitting this wrongly makes a launcher skip a mod it
+// needs, so nothing is written when neither source knows: the spec reads a
+// missing env as required on both sides.
 func (r RequiredMod) env() map[string]string {
-	if r.clientSide == "" && r.serverSide == "" {
+	client, server, ok := side.Env(r.clientSide, r.serverSide, r.jarEnv)
+	if !ok {
 		return nil
-	}
-	client, server := r.clientSide, r.serverSide
-	if client == "" {
-		client = EnvRequired
-	}
-	if server == "" {
-		server = EnvRequired
 	}
 	return map[string]string{EnvClient: client, EnvServer: server}
 }

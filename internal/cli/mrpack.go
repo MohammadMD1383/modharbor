@@ -9,6 +9,7 @@ import (
 	"github.com/MohammadMD1383/modharbor/internal/hashutil"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
 	"github.com/MohammadMD1383/modharbor/internal/mrpack"
+	"github.com/MohammadMD1383/modharbor/internal/side"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
 	"github.com/spf13/cobra"
 )
@@ -22,6 +23,17 @@ type exportJSON struct {
 	Resolved  int    `json:"resolved"`
 	Overrides int    `json:"overrides"`
 	Total     int    `json:"total"`
+	// Side is the side the pack was exported for: client, server or both.
+	Side string `json:"side"`
+	// Skipped lists the mods left out by --side.
+	Skipped []exportSkipJSON `json:"skipped,omitempty"`
+}
+
+// exportSkipJSON is one mod an export left out.
+type exportSkipJSON struct {
+	File   string `json:"file"`
+	Mod    string `json:"mod"`
+	Reason string `json:"reason"`
 }
 
 // importJSON is the machine-readable form of an import.
@@ -42,6 +54,7 @@ func newExportCmd() *cobra.Command {
 	var (
 		includeOverrides bool
 		name             string
+		sideFlag         string
 	)
 
 	cmd := &cobra.Command{
@@ -58,6 +71,11 @@ real sha1 and sha512. The result always reinstalls exactly what you have.
 
 By default the instance's config, resourcepack and shaderpack directories are
 packaged too, so the pack recreates a working game rather than just its mods.
+
+Each mod's env in the manifest says whether a client or a server needs it,
+taken from its Modrinth project or, failing that, the jar's own metadata.
+Pass --side server to leave client-only mods out of the pack entirely (or
+--side client for the reverse); mods whose side is unknown are always kept.
 `),
 		Example: examples(`
   # Write ./packs/26.3-fabric-mod-26.3.mrpack
@@ -68,10 +86,17 @@ packaged too, so the pack recreates a working game rather than just its mods.
 
   # Override the pack name recorded in the manifest
   modharbor export ./packs --name "My Favourite Pack"
+
+  # A pack for a dedicated server, without client-only mods
+  modharbor export ./packs --side server
 `),
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			a, err := bootstrap()
+			if err != nil {
+				return fail("%v", err)
+			}
+			target, err := side.Parse(sideFlag)
 			if err != nil {
 				return fail("%v", err)
 			}
@@ -99,7 +124,7 @@ packaged too, so the pack recreates a working game rather than just its mods.
 				defer os.RemoveAll(overridesDir)
 			}
 
-			res, err := mrpack.Export(cmd.Context(), a.MR(), args[0], inst.Path, inst.MCVersion, overridesDir)
+			res, err := mrpack.ExportFor(cmd.Context(), a.MR(), args[0], inst.Path, inst.MCVersion, overridesDir, target)
 			if err != nil {
 				return fail("%v", err)
 			}
@@ -108,11 +133,16 @@ packaged too, so the pack recreates a working game rather than just its mods.
 			}
 
 			if flagJSON {
-				return printJSON(exportJSON{
+				out := exportJSON{
 					Instance: inst.ID, Path: res.Path, Name: res.Name,
 					MCVersion: res.MCVersion, Resolved: res.Resolved,
 					Overrides: res.Overrides, Total: res.Total,
-				})
+					Side: string(target),
+				}
+				for _, s := range res.Skipped {
+					out.Skipped = append(out.Skipped, exportSkipJSON{File: s.FileName, Mod: s.Title, Reason: s.Reason})
+				}
+				return printJSON(out)
 			}
 			if flagQuiet {
 				ui.Blank()
@@ -128,6 +158,7 @@ packaged too, so the pack recreates a working game rather than just its mods.
 	f := cmd.Flags()
 	f.BoolVar(&includeOverrides, "include-overrides", true, "package config, resourcepack and shaderpack directories too")
 	f.StringVar(&name, "name", "", "pack name recorded in the manifest")
+	f.StringVar(&sideFlag, "side", "both", "only pack mods that run on this side: client, server or both")
 	return cmd
 }
 
@@ -351,11 +382,17 @@ func renderExport(inst *instance.Info, res mrpack.ExportResult, includeOverrides
 		ui.Task("warn", fmt.Sprintf("%d override(s)", res.Overrides),
 			ui.Warnc("no upstream match — carried verbatim"))
 	}
+	for _, s := range res.Skipped {
+		ui.Task("skip", truncateName(s.Title, 30), ui.Faint(s.Reason))
+	}
 	ui.Blank()
 
 	p := ui.NewPanel("Summary")
 	p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(res.Resolved), 4), ui.OK("referenced by URL"))
 	p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(res.Overrides), 4), ui.Warnc("shipped as overrides"))
+	if len(res.Skipped) > 0 {
+		p.Linef("%s  %s", ui.PadLeft(fmt.Sprint(len(res.Skipped)), 4), ui.Muted("left out: not for this side"))
+	}
 	if includeOverrides {
 		p.Linef("%s  %s", "   —", ui.Muted("configs and resource packs included"))
 	} else {

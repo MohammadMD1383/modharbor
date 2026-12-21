@@ -22,6 +22,12 @@ For each mod found in the source instance, modharbor:
 Mods with no compatible upstream build are reported with the reason. Mods that
 cannot be identified at all are left alone unless --copy-unknown is passed.
 
+Pass --side server to build a dedicated server's mod set from a client
+instance: client-only mods (minimaps, shaders, HUDs) are skipped and reported.
+--side client does the reverse. The side comes from the project's Modrinth
+page, or the jar's own metadata when Modrinth does not say; a mod whose side
+is unknown is always kept.
+
 Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 
 ## Usage
@@ -44,6 +50,9 @@ modharbor migrate 26.2-fabric-mod 26.3-fabric-mod --copy-unknown
 
 # Carry configs as well as mods
 modharbor migrate 26.2-fabric-mod 26.3-fabric-mod --with-configs
+
+# Build a dedicated server's mods from a client instance
+modharbor migrate 26.3-fabric-mod 26.3-server --side server
 ```
 
 ## Flags
@@ -56,6 +65,7 @@ modharbor migrate 26.2-fabric-mod 26.3-fabric-mod --with-configs
 | `--exclude <value>` |  | skip these mods (repeatable) |
 | `--include <value>` |  | only migrate these mods (repeatable) |
 | `--quiet-summary` |  | print only the summary |
+| `--side <string>` | `both` | only migrate mods that run on this side: client, server or both |
 | `--with-configs` |  | also copy config, defaultconfigs, resourcepacks and shaderpacks |
 | `-y, --yes` |  | skip the confirmation prompt |
 

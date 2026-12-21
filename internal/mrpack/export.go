@@ -11,6 +11,7 @@ import (
 	"github.com/MohammadMD1383/modharbor/internal/hashutil"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
 	"github.com/MohammadMD1383/modharbor/internal/provider/modrinth"
+	"github.com/MohammadMD1383/modharbor/internal/side"
 )
 
 // ExportResult summarises a completed export so the CLI can report on it
@@ -28,6 +29,16 @@ type ExportResult struct {
 	Overrides int
 	// Total is the number of files in the manifest.
 	Total int
+	// Skipped lists the mods left out because they do not run on the side
+	// the pack was exported for.
+	Skipped []SkippedMod
+}
+
+// SkippedMod is a mod an export left out, and why.
+type SkippedMod struct {
+	FileName string
+	Title    string
+	Reason   string
 }
 
 // Export writes an instance's mods as a Modrinth `.mrpack` in dir and returns
@@ -45,6 +56,13 @@ type ExportResult struct {
 // one here would discard all three — most visibly a configured mirror, which is
 // the only reason to point modharbor anywhere but Modrinth.
 func Export(ctx context.Context, mr *modrinth.Client, dir string, instancePath string, mcVersion string, overridesDir string) (ExportResult, error) {
+	return ExportFor(ctx, mr, dir, instancePath, mcVersion, overridesDir, side.Both)
+}
+
+// ExportFor is Export restricted to the mods that run on target: side.Server
+// leaves out client-only mods, side.Client server-only ones, and side.Both
+// exports everything. A mod whose side is unknown is always included.
+func ExportFor(ctx context.Context, mr *modrinth.Client, dir string, instancePath string, mcVersion string, overridesDir string, target side.Side) (ExportResult, error) {
 	inst, err := instance.Load(instancePath)
 	if err != nil {
 		// The caller has already resolved the instance; failing here would
@@ -88,6 +106,16 @@ func Export(ctx context.Context, mr *modrinth.Client, dir string, instancePath s
 
 	res := ExportResult{Name: inst.ID, MCVersion: mcVersion}
 	for _, m := range mods {
+		if s := m.Side(); !s.RunsOn(target) {
+			title := m.Title
+			if title == "" {
+				title = m.FileName
+			}
+			res.Skipped = append(res.Skipped, SkippedMod{
+				FileName: m.FileName, Title: title, Reason: s.SkipReason(target),
+			})
+			continue
+		}
 		f, err := entryFor(ctx, mr, m, overridesDir)
 		if err != nil {
 			return ExportResult{}, err

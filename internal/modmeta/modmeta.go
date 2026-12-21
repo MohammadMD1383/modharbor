@@ -73,6 +73,31 @@ type Meta struct {
 	Links map[string]string
 	// License list, when present.
 	Licenses []string
+	// Environment is the side the jar declares it runs on: EnvClient,
+	// EnvServer, EnvBoth, or empty when the descriptor does not say.
+	Environment string
+}
+
+// Declared environments, normalised across loaders.
+const (
+	EnvBoth   = "*"
+	EnvClient = "client"
+	EnvServer = "server"
+)
+
+// normaliseEnv maps a loader's environment spelling onto the Env constants.
+// Fabric writes "*", "client" or "server"; Quilt writes "*", "client" or
+// "dedicated_server". Anything else is treated as undeclared.
+func normaliseEnv(s string) string {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "*":
+		return EnvBoth
+	case "client":
+		return EnvClient
+	case "server", "dedicated_server":
+		return EnvServer
+	}
+	return ""
 }
 
 // IsEmpty reports whether nothing identifying was found.
@@ -191,9 +216,12 @@ type quiltModJSON struct {
 		License      string            `json:"license"`
 		Icon         string            `json:"icon"`
 	} `json:"metadata"`
-	MetadataVersion int               `json:"metadata_version"`
-	Group           map[string]string `json:"intermediate_mappings"`
-	Dependencies    []struct {
+	MetadataVersion int `json:"metadata_version"`
+	Minecraft       struct {
+		Environment string `json:"environment"`
+	} `json:"minecraft"`
+	Group        map[string]string `json:"intermediate_mappings"`
+	Dependencies []struct {
 		ID       string   `json:"id"`
 		Versions []string `json:"versions"`
 		Type     string   `json:"type"`
@@ -319,6 +347,9 @@ func mergeMeta(dst, src *Meta) *Meta {
 	if src.Icon != "" {
 		dst.Icon = src.Icon
 	}
+	if src.Environment != "" {
+		dst.Environment = src.Environment
+	}
 	if len(src.Licenses) > 0 {
 		dst.Licenses = src.Licenses
 	}
@@ -358,6 +389,7 @@ func parseFabric(raw []byte) (*Meta, bool) {
 	m.Authors = append(m.Authors, f.Authors...)
 	m.Licenses = f.License
 	m.Icon = f.Icon
+	m.Environment = normaliseEnv(f.Environment)
 	for k, v := range f.Contact {
 		m.Links[k] = v
 	}
@@ -403,12 +435,18 @@ func parseFabricMinimal(raw []byte) (*Meta, bool) {
 	if err := json.Unmarshal(raw, &f); err != nil || f.ID == "" {
 		return nil, false
 	}
+	// The environment is best-effort too: an odd shape must not cost the id.
+	var env struct {
+		Environment string `json:"environment"`
+	}
+	_ = json.Unmarshal(raw, &env)
 	m := &Meta{
 		ModID:       f.ID,
 		Name:        f.Name,
 		Version:     f.Version,
 		Description: truncate(f.Description, 200),
 		Loader:      LoaderFabric,
+		Environment: normaliseEnv(env.Environment),
 		DependsOn:   map[string]string{},
 		Recommends:  map[string]string{},
 		Conflicts:   map[string]string{},
@@ -450,6 +488,7 @@ func parseQuilt(raw []byte) (*Meta, bool) {
 		m.Licenses = append(m.Licenses, q.Metadata.License)
 	}
 	m.Icon = q.Metadata.Icon
+	m.Environment = normaliseEnv(q.Minecraft.Environment)
 	for _, v := range q.Metadata.Contributors {
 		m.Authors = append(m.Authors, v)
 	}
@@ -620,6 +659,20 @@ func parseModsToml(s string) (*Meta, bool) {
 			m.Links["homepage"] = v
 		case "logo":
 			m.Icon = v
+		case "displaytest":
+			// Forge's own guidance: IGNORE_ALL_VERSION is for client-only
+			// mods, IGNORE_SERVER_VERSION for server-only ones. The default
+			// (MATCH_VERSION) says nothing about intent, so it is not read.
+			switch strings.ToUpper(v) {
+			case "IGNORE_ALL_VERSION":
+				m.Environment = EnvClient
+			case "IGNORE_SERVER_VERSION":
+				m.Environment = EnvServer
+			}
+		case "clientsideonly":
+			if strings.EqualFold(v, "true") {
+				m.Environment = EnvClient
+			}
 		}
 	}
 	flushDep()

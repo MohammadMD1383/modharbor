@@ -11,6 +11,10 @@ still listed even when nothing upstream matches it, marked with a dim dot,
 because knowing what is installed matters more than knowing what it resolved
 to. Pass --offline to guarantee no network requests.
 
+The SIDE column says whether a mod runs on the client, the server or both, as
+declared on its Modrinth page or, failing that, in the jar itself. "?" means
+neither says.
+
 ## Usage
 
 ```text

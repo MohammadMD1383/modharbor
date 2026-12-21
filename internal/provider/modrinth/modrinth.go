@@ -487,6 +487,60 @@ func (c *Client) Project(ctx context.Context, idOrSlug string) (*Project, error)
 	return &p, nil
 }
 
+// ProjectsBatch fetches several projects by id or slug, asking the API only
+// for the ones not already cached and batching those through /projects.
+//
+// Ids Modrinth does not know are simply absent from the result. When the
+// batch endpoint itself fails the projects are fetched one by one, so a
+// mirror that lacks /projects still works, only more slowly.
+func (c *Client) ProjectsBatch(ctx context.Context, ids []string) ([]Project, error) {
+	var out []Project
+	var missing []string
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		if v, ok := c.cacheGet("proj:" + id); ok {
+			if p, ok := v.(*Project); ok {
+				out = append(out, *p)
+				continue
+			}
+		}
+		missing = append(missing, id)
+	}
+
+	const chunkSize = 100
+	for start := 0; start < len(missing); start += chunkSize {
+		end := min(start+chunkSize, len(missing))
+		chunk := missing[start:end]
+		b, _ := json.Marshal(chunk)
+		q := url.Values{"ids": {string(b)}}
+		var got []Project
+		if err := c.do(ctx, http.MethodGet, "/projects", nil, q, &got); err != nil {
+			if ctx.Err() != nil {
+				return out, ctx.Err()
+			}
+			for _, id := range chunk {
+				if p, err := c.Project(ctx, id); err == nil {
+					out = append(out, *p)
+				}
+			}
+			continue
+		}
+		for i := range got {
+			p := got[i]
+			c.cacheSet("proj:"+p.ID, &p)
+			if p.Slug != "" {
+				c.cacheSet("proj:"+p.Slug, &p)
+			}
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
 // VersionListOptions filters a version listing.
 type VersionListOptions struct {
 	GameVersions []string

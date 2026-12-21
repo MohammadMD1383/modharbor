@@ -13,10 +13,22 @@ installed too; pass --no-deps to install only the projects you named.
 Only builds matching the instance's Minecraft version and loader are
 considered, and only release builds unless --channel beta or alpha is given.
 
+In a terminal, add is interactive where it has to guess:
+
+```text
+- with no project, it asks for a search, lists the results compatible with
+  the instance, and installs the ones you pick;
+- a name that is not a project slug or id, and matches several projects,
+  lists them so you can pick (the best match is preselected).
+```
+
+With --yes, --json or without a terminal it never asks: the best search match
+is installed, and at least one project is required.
+
 ## Usage
 
 ```text
-modharbor add <project...> [instance] [flags]
+modharbor add [project...] [instance] [flags]
 ```
 
 ## Examples
@@ -27,6 +39,7 @@ modharbor add sodium zoomify --yes
 modharbor add sodium --instance 26.3-fabric-mod
 modharbor add https://modrinth.com/mod/lithium
 modharbor add sodium --channel beta --dry-run
+modharbor add                      # search and pick interactively
 ```
 
 ## Flags

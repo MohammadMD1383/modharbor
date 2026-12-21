@@ -269,8 +269,6 @@ func (e *Engine) Run(ctx context.Context, src, dst *instance.Info, opts Options)
 		return nil, err
 	}
 
-	cands = applyFilters(cands, opts)
-
 	scoped := e.res.ForInstance(dst.MCVersion, loaderName(dst.Type))
 	if opts.Progress != nil && len(cands) > 0 {
 		opts.Progress.Step(PhaseIdentifying, 0, len(cands), "")
@@ -278,7 +276,7 @@ func (e *Engine) Run(ctx context.Context, src, dst *instance.Info, opts Options)
 			stepProgress(opts, PhaseIdentifying, done, total, name)
 		})
 	}
-	results := scoped.ResolveAll(ctx, cands)
+	results := applyFilters(scoped.ResolveAll(ctx, cands), opts)
 
 	// For each identified mod, decide what the target should contain.
 	final := make([]Result, 0, len(results))
@@ -880,33 +878,64 @@ func loaderName(t instance.Type) string {
 	}
 }
 
-// applyFilters honours the Include and Exclude lists.
-func applyFilters(cands []resolver.Candidate, opts Options) []resolver.Candidate {
+// applyFilters honours the Include and Exclude lists. It runs after
+// identification so that a filter can name the upstream project id or slug as
+// well as the jar's mod id, display name or file name. Filtering before
+// identification only saw jar metadata, so `update` (which narrows its apply
+// pass by project id) filtered out every mod the user had selected.
+func applyFilters(results []resolver.Result, opts Options) []resolver.Result {
 	if len(opts.Include) == 0 && len(opts.Exclude) == 0 {
-		return cands
+		return results
 	}
 	inc := toSet(opts.Include)
 	exc := toSet(opts.Exclude)
 
-	out := cands[:0:0]
-	for _, c := range cands {
-		keys := candidateKeys(c)
+	out := results[:0:0]
+	for _, r := range results {
+		keys := resultKeys(r)
 		if len(inc) > 0 && !intersects(keys, inc) {
 			continue
 		}
 		if len(exc) > 0 && intersects(keys, exc) {
 			continue
 		}
-		out = append(out, c)
+		out = append(out, r)
 	}
 	return out
 }
 
+// resultKeys lists every name a filter may use for a mod.
+func resultKeys(r resolver.Result) []string {
+	keys := candidateKeys(r.Candidate)
+	res := r.Resolution
+	if res.Method != resolver.MethodUnmatched {
+		for _, k := range []string{res.ProjectID, res.Slug, res.Title} {
+			if k != "" {
+				keys = append(keys, strings.ToLower(k))
+			}
+		}
+		for _, id := range res.ModIDs {
+			keys = append(keys, strings.ToLower(id))
+		}
+	}
+	return keys
+}
+
 func candidateKeys(c resolver.Candidate) []string {
 	var keys []string
+	if c.FileName != "" {
+		keys = append(keys, strings.ToLower(c.FileName))
+	}
 	if c.Meta != nil {
-		keys = append(keys, strings.ToLower(c.Meta.ModID), strings.ToLower(c.Meta.Name))
-		keys = append(keys, strings.ToLower(modmeta.GuessModIDFromFileName(c.FileName)))
+		if c.Meta.ModID != "" {
+			keys = append(keys, strings.ToLower(c.Meta.ModID))
+		}
+		if c.Meta.Name != "" {
+			keys = append(keys, strings.ToLower(c.Meta.Name))
+		}
+	}
+	if g := modmeta.GuessModIDFromFileName(c.FileName); g != "" {
+		keys = append(keys, strings.ToLower(g))
 	}
 	if c.CurseForgeID > 0 {
 		keys = append(keys, fmt.Sprintf("%d", c.CurseForgeID))

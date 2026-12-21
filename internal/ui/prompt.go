@@ -118,52 +118,115 @@ func (p *Prompter) Select(prompt string, options []string, def int) int {
 	return idx
 }
 
-// MultiSelect lets the user toggle options by number. Returns chosen indices.
-// def is the default selection when input is unavailable.
+// MultiSelect shows a numbered list and returns the chosen indices. def is
+// the selection used when the user just presses enter, or when input is
+// unavailable.
+//
+// Typed numbers choose exactly those items ("1,3", "2-4"); they used to
+// toggle the pre-selected defaults, so typing every number deselected
+// everything. Prefix a number with "-" or "!" to drop it from the default
+// selection instead ("-2"). "all" and "none" are also accepted.
 func (p *Prompter) MultiSelect(prompt string, options []string, def []bool) ([]int, bool) {
-	if p.assume || !IsInteractive() {
-		var out []int
-		for i, d := range def {
-			if d {
-				out = append(out, i)
-			}
-		}
-		return out, true
+	if p.assume || (!p.scripted && !IsInteractive()) {
+		return selectedIndices(def, len(options)), true
 	}
-	sel := make([]bool, len(options))
-	copy(sel, def)
 
 	Blank()
 	Line("  " + Bold(prompt))
 	for i, o := range options {
 		Line(fmt.Sprintf("    %s %s", paint(Palette.Brand, PadLeft(strconv.Itoa(i+1), 2)), o))
 	}
-	_, _ = fmt.Fprintf(p.w, "  %s numbers to toggle, %s accept › ",
-		paint(Palette.Brand, "space/comma"), paint(Palette.Brand, "enter"))
-	raw, ok := p.readLine()
-	if !ok || strings.TrimSpace(raw) == "" {
-		var out []int
-		for i, s := range sel {
-			if s {
-				out = append(out, i)
+	for {
+		_, _ = fmt.Fprintf(p.w, "  %s choose (e.g. 1,3 or 2-4), %s drop one, %s all › ",
+			paint(Palette.Brand, "numbers"), paint(Palette.Brand, "-n"), paint(Palette.Brand, "enter"))
+		raw, ok := p.readLine()
+		if !ok || strings.TrimSpace(raw) == "" {
+			return selectedIndices(def, len(options)), true
+		}
+		sel, err := ParseSelection(raw, len(options), def)
+		if err != nil {
+			Warn("  %v", err)
+			continue
+		}
+		return selectedIndices(sel, len(options)), true
+	}
+}
+
+// ParseSelection interprets a MultiSelect answer for n options. Plain numbers
+// and ranges select exactly those items; "-n" / "!n" remove items from def;
+// mixing both selects the listed items minus the removed ones.
+func ParseSelection(raw string, n int, def []bool) ([]bool, error) {
+	raw = strings.ToLower(strings.TrimSpace(raw))
+	sel := make([]bool, n)
+	switch raw {
+	case "all", "a", "*":
+		for i := range sel {
+			sel[i] = true
+		}
+		return sel, nil
+	case "none", "0":
+		return sel, nil
+	}
+	var picked, dropped []int
+	for _, tok := range strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ' ' || r == ',' || r == '+' || r == ';'
+	}) {
+		neg := false
+		if strings.HasPrefix(tok, "-") || strings.HasPrefix(tok, "!") {
+			neg = true
+			tok = tok[1:]
+		}
+		lo, hi, err := parseRange(tok, n)
+		if err != nil {
+			return nil, err
+		}
+		for i := lo; i <= hi; i++ {
+			if neg {
+				dropped = append(dropped, i-1)
+			} else {
+				picked = append(picked, i-1)
 			}
 		}
-		return out, true
 	}
-	for _, tok := range strings.FieldsFunc(raw, func(r rune) bool {
-		return r == ' ' || r == ',' || r == '+'
-	}) {
-		if n, err := strconv.Atoi(tok); err == nil && n >= 1 && n <= len(sel) {
-			sel[n-1] = !sel[n-1]
-		}
+	if len(picked) == 0 {
+		copy(sel, def)
 	}
+	for _, i := range picked {
+		sel[i] = true
+	}
+	for _, i := range dropped {
+		sel[i] = false
+	}
+	return sel, nil
+}
+
+func parseRange(tok string, n int) (int, int, error) {
+	lo, hi := tok, tok
+	if a, b, ok := strings.Cut(tok, "-"); ok {
+		lo, hi = a, b
+	}
+	l, err1 := strconv.Atoi(lo)
+	h, err2 := strconv.Atoi(hi)
+	if err1 != nil || err2 != nil {
+		return 0, 0, fmt.Errorf("%q is not a number or range", tok)
+	}
+	if l > h {
+		l, h = h, l
+	}
+	if l < 1 || h > n {
+		return 0, 0, fmt.Errorf("%q is out of range (1-%d)", tok, n)
+	}
+	return l, h, nil
+}
+
+func selectedIndices(sel []bool, n int) []int {
 	var out []int
 	for i, s := range sel {
-		if s {
+		if s && i < n {
 			out = append(out, i)
 		}
 	}
-	return out, true
+	return out
 }
 
 // Secret reads a value without echoing (used for API keys).

@@ -131,9 +131,8 @@ everything, or --dry-run to see the list first.
 				for _, r := range plan.Results {
 					if r.Action == migrate.ActionInstall || r.Action == migrate.ActionReplace ||
 						r.Action == migrate.ActionReinstall {
-						names = append(names, fmt.Sprintf("%s  %s %s",
+						names = append(names, fmt.Sprintf("%s  %s",
 							ui.Pad(truncateName(r.Title, 28), 30),
-							ui.Muted(orDash(r.SourceVersion)),
 							ui.Diff(orDash(r.SourceVersion), r.TargetVersion)))
 					}
 				}

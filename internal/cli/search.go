@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/MohammadMD1383/modharbor/internal/provider/modrinth"
@@ -13,6 +12,7 @@ import (
 func newSearchCmd() *cobra.Command {
 	var (
 		limit    int
+		page     int
 		sortBy   string
 		category string
 	)
@@ -30,6 +30,8 @@ default when an instance is in scope, so results are installable as-is.
   modharbor search performance
   modharbor search hud --instance 26.3-fabric-mod
   modharbor search shaders --loader fabric --sort downloads
+  modharbor search health bars --page 2
+  modharbor search health bars --limit 50
 `),
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -38,7 +40,13 @@ default when an instance is in scope, so results are installable as-is.
 				return fail("%v", err)
 			}
 
-			opts := modrinth.SearchOptions{Limit: limit}
+			if limit < 1 || limit > 100 {
+				return fail("--limit must be between 1 and 100 (Modrinth's page size limit)")
+			}
+			if page < 1 {
+				return fail("--page must be 1 or more")
+			}
+			opts := modrinth.SearchOptions{Limit: limit, Offset: (page - 1) * limit}
 			if flagLoader != "" {
 				opts.Loader = flagLoader
 			}
@@ -82,6 +90,11 @@ default when an instance is in scope, so results are installable as-is.
 				return printJSON(res)
 			}
 			if len(res.Hits) == 0 {
+				if page > 1 && res.TotalHits > 0 {
+					ui.Warn("page %d is past the last result (%d in total)", page, res.TotalHits)
+					ui.Blank()
+					return nil
+				}
 				ui.Warn("no results")
 				ui.Blank()
 				return nil
@@ -113,8 +126,20 @@ default when an instance is in scope, so results are installable as-is.
 					compactCount(h.Follows),
 				)
 			}
-			tab.Footer(fmt.Sprintf("%d results", res.TotalHits), "", "", "", "")
+			// The footer used to print only the total ("39 results") under a
+			// page of 20, which read as if the other 19 had been lost.
+			first := opts.Offset + 1
+			last := opts.Offset + len(res.Hits)
+			footer := fmt.Sprintf("%d results", res.TotalHits)
+			if first > 1 || last < res.TotalHits {
+				footer = fmt.Sprintf("%d–%d of %d results", first, last, res.TotalHits)
+			}
+			tab.Footer(footer, "", "", "", "")
 			tab.Render()
+			if last < res.TotalHits {
+				ui.Hint("more: `modharbor search %s --page %d`, or raise --limit (max 100)",
+					strings.Join(args, " "), page+1)
+			}
 			ui.Hint("install with `modharbor add <slug>`")
 			ui.Blank()
 			return nil
@@ -122,7 +147,8 @@ default when an instance is in scope, so results are installable as-is.
 	}
 
 	f := cmd.Flags()
-	f.IntVarP(&limit, "limit", "n", 20, "maximum results")
+	f.IntVarP(&limit, "limit", "n", 20, "results per page (1-100)")
+	f.IntVarP(&page, "page", "p", 1, "page of results to show")
 	f.StringVarP(&sortBy, "sort", "s", "relevance", "sort: relevance, downloads, follows, newest, updated")
 	f.StringVar(&category, "category", "", "filter by category, e.g. optimization or hud")
 	return cmd
@@ -139,5 +165,3 @@ func compactCount(n int64) string {
 		return fmt.Sprint(n)
 	}
 }
-
-var _ = sort.Strings

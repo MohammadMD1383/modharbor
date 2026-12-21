@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`update` installed nothing after you picked mods** (#32). The selection
+  was passed to the apply pass as Modrinth project ids, but `--include` and
+  `--exclude` only compared jar mod ids, names and file names, so every
+  selected mod was filtered out and the run ended with "nothing changed".
+  Filters now run after identification and also match the project id, slug,
+  title and jar file name.
+- **Typing numbers in the `update` selection deselected them** (#32). All
+  updates start selected, and the numbers you typed toggled them, so typing
+  `1,2,3,4` chose nothing. Numbers and ranges (`1,3`, `2-4`) now choose
+  exactly those mods, `-n` drops one from the default selection, `all` and
+  `none` work, and an invalid answer asks again. The menu no longer shows the
+  installed version twice.
+- **`search` said "39 results" but showed 20** (#33). The footer now reads
+  `1–20 of 39 results` and points to the next page; `--page` / `-p` was
+  added, and `--limit` is checked against Modrinth's maximum of 100.
+- Mod names containing emoji or CJK characters (such as `Jade 🔍`) no longer
+  push the rest of their table row out of alignment.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

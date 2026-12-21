@@ -552,3 +552,33 @@ func TestReportSummariseAndPlanned(t *testing.T) {
 		t.Errorf("Planned() = %d, want 3", got)
 	}
 }
+
+// update narrows its apply pass by upstream project id. The filter used to
+// look only at jar metadata, so a project id never matched and `update`
+// reported "nothing changed" after the user picked mods (issue #32).
+func TestIncludeMatchesProjectIDAndSlug(t *testing.T) {
+	for _, key := range []string{"AANobbMI", "sodium-slug", "sodium-old.jar"} {
+		t.Run(key, func(t *testing.T) {
+			f := newFakeMR(t)
+			f.addMod("AANobbMI", "sodium-slug", "Sodium", "26.3", "0.9.3", "fabric")
+			f.addMod("zoomify", "zoomify", "Zoomify", "26.3", "2.16.1", "fabric")
+
+			root := t.TempDir()
+			src := makeInstance(t, root, "26.2-fabric-mod", "26.2", instance.TypeFabric)
+			dst := makeInstance(t, root, "26.3-fabric-mod", "26.3", instance.TypeFabric)
+			writeJar(t, src.ModsDirOrDefault(), "sodium-old.jar", "sodium", "0.9.1")
+			f.registerJarHash(t, filepath.Join(src.ModsDirOrDefault(), "sodium-old.jar"), "AANobbMI")
+			writeJar(t, src.ModsDirOrDefault(), "zoomify-old.jar", "zoomify", "2.16.0")
+
+			rep, err := newEngine(t, f).Run(context.Background(), src, dst, Options{
+				DryRun: true, Include: []string{key},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(rep.Results) != 1 || rep.Results[0].ProjectID != "AANobbMI" {
+				t.Fatalf("include %q: expected only sodium, got %+v", key, rep.Results)
+			}
+		})
+	}
+}

@@ -21,6 +21,8 @@ modharbor search <query> [flags]
 modharbor search performance
 modharbor search hud --instance 26.3-fabric-mod
 modharbor search shaders --loader fabric --sort downloads
+modharbor search health bars --page 2
+modharbor search health bars --limit 50
 ```
 
 ## Flags
@@ -28,7 +30,8 @@ modharbor search shaders --loader fabric --sort downloads
 | Flag | Default | Description |
 | --- | --- | --- |
 | `--category <string>` |  | filter by category, e.g. optimization or hud |
-| `-n, --limit <n>` | `20` | maximum results |
+| `-n, --limit <n>` | `20` | results per page (1-100) |
+| `-p, --page <n>` | `1` | page of results to show |
 | `-s, --sort <string>` | `relevance` | sort: relevance, downloads, follows, newest, updated |
 
 Every command also accepts the [global flags](global-flags.md) (`--instance`, `--json`, `--channel`, `--mc-version`, `--offline` and more).

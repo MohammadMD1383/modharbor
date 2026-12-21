@@ -127,10 +127,54 @@ func VisibleWidth(s string) int {
 		case r == 0x1b:
 			inEsc = true
 		default:
-			n++
+			n += RuneWidth(r)
 		}
 	}
 	return n
+}
+
+// RuneWidth is the number of terminal cells r occupies: 0 for combining
+// marks, joiners and variation selectors, 2 for East Asian wide characters
+// and emoji, 1 otherwise. Counting every rune as one cell misaligned table
+// rows for mods whose names contain an emoji, such as "Jade 🔍".
+func RuneWidth(r rune) int {
+	switch {
+	case r == 0 || r == 0x200B || r == 0x200C || r == 0x200D || r == 0x2060:
+		return 0
+	case r >= 0x0300 && r <= 0x036F, r >= 0x1AB0 && r <= 0x1AFF,
+		r >= 0x1DC0 && r <= 0x1DFF, r >= 0x20D0 && r <= 0x20FF,
+		r >= 0xFE00 && r <= 0xFE0F, r >= 0xFE20 && r <= 0xFE2F,
+		r >= 0xE0100 && r <= 0xE01EF, r >= 0x1F3FB && r <= 0x1F3FF:
+		return 0
+	case r < 0x1100:
+		return 1
+	case r <= 0x115F, // Hangul Jamo
+		r == 0x2329 || r == 0x232A,
+		r >= 0x231A && r <= 0x231B, r >= 0x23E9 && r <= 0x23EC,
+		r == 0x23F0 || r == 0x23F3, r >= 0x25FD && r <= 0x25FE,
+		r >= 0x2614 && r <= 0x2615, r >= 0x2648 && r <= 0x2653,
+		r == 0x267F || r == 0x2693 || r == 0x26A1 || r == 0x26AA || r == 0x26AB,
+		r == 0x26BD || r == 0x26BE || r == 0x26C4 || r == 0x26C5 || r == 0x26CE,
+		r == 0x26D4 || r == 0x26EA || r == 0x26F2 || r == 0x26F3 || r == 0x26F5,
+		r == 0x26FA || r == 0x26FD || r == 0x2705 || r == 0x270A || r == 0x270B,
+		r == 0x2728 || r == 0x274C || r == 0x274E, r >= 0x2753 && r <= 0x2755,
+		r == 0x2757, r >= 0x2795 && r <= 0x2797, r == 0x27B0 || r == 0x27BF,
+		r == 0x2B1B || r == 0x2B1C || r == 0x2B50 || r == 0x2B55,
+		r >= 0x2E80 && r <= 0x303E, r >= 0x3041 && r <= 0x33FF,
+		r >= 0x3400 && r <= 0x4DBF, r >= 0x4E00 && r <= 0x9FFF,
+		r >= 0xA000 && r <= 0xA4CF, r >= 0xA960 && r <= 0xA97F,
+		r >= 0xAC00 && r <= 0xD7A3, r >= 0xF900 && r <= 0xFAFF,
+		r >= 0xFE10 && r <= 0xFE19, r >= 0xFE30 && r <= 0xFE6F,
+		r >= 0xFF00 && r <= 0xFF60, r >= 0xFFE0 && r <= 0xFFE6,
+		r >= 0x16FE0 && r <= 0x18AFF, r >= 0x1B000 && r <= 0x1B2FF,
+		r == 0x1F004 || r == 0x1F0CF || r == 0x1F18E, r >= 0x1F191 && r <= 0x1F19A,
+		r >= 0x1F200 && r <= 0x1F251, r >= 0x1F300 && r <= 0x1F64F,
+		r >= 0x1F680 && r <= 0x1F6FF, r >= 0x1F7E0 && r <= 0x1F7EB,
+		r >= 0x1F90C && r <= 0x1F9FF, r >= 0x1FA70 && r <= 0x1FAFF,
+		r >= 0x20000 && r <= 0x3FFFD:
+		return 2
+	}
+	return 1
 }
 
 // Pad right-pads s with spaces to reach n visible cells.
@@ -162,9 +206,15 @@ func Truncate(s string, n int) string {
 	if n == 1 {
 		return "…"
 	}
-	r := []rune(s)
-	if len(r) > n-1 {
-		r = r[:n-1]
+	var b strings.Builder
+	w := 0
+	for _, r := range s {
+		rw := RuneWidth(r)
+		if w+rw > n-1 {
+			break
+		}
+		b.WriteRune(r)
+		w += rw
 	}
-	return string(r) + "…"
+	return b.String() + "…"
 }

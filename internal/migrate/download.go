@@ -1,6 +1,7 @@
 package migrate
 
 import (
+	"github.com/MohammadMD1383/modharbor/internal/jarcache"
 	"github.com/MohammadMD1383/modharbor/internal/version"
 
 	"context"
@@ -48,7 +49,18 @@ func withDownloadObserver(ctx context.Context, obs *downloadObserver) context.Co
 // downloadTo fetches url into destPath, streaming to a temporary file and
 // renaming only after the digest checks out. A partially written jar is never
 // left behind where the loader could try to load it.
+//
+// A jar the content-addressed cache already holds is linked into place
+// instead, and a fresh download is added to the cache afterwards.
 func downloadTo(ctx context.Context, url, destPath, expectSHA512, _ string) error {
+	_, err := jarcache.Fetch(ctx, expectSHA512, destPath, func() error {
+		return downloadOnce(ctx, url, destPath, expectSHA512)
+	})
+	return err
+}
+
+// downloadOnce performs the network transfer for downloadTo.
+func downloadOnce(ctx context.Context, url, destPath, expectSHA512 string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err

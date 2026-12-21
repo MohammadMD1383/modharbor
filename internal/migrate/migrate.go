@@ -27,6 +27,7 @@ import (
 
 	"github.com/MohammadMD1383/modharbor/internal/hashutil"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
+	"github.com/MohammadMD1383/modharbor/internal/jarcache"
 	"github.com/MohammadMD1383/modharbor/internal/modmeta"
 	"github.com/MohammadMD1383/modharbor/internal/provider/modrinth"
 	"github.com/MohammadMD1383/modharbor/internal/resolver"
@@ -817,6 +818,11 @@ func (e *Engine) materialize(ctx context.Context, results []Result, srcDir strin
 // copy when there is one.
 func fetchResult(ctx context.Context, r Result, dest string) error {
 	if r.cachedJar != "" {
+		// The range check's copy went through the jar cache, so the cache
+		// can usually link it straight in.
+		if ok, err := jarcache.From(ctx).Link(r.ExpectedSHA512, dest); err == nil && ok {
+			return nil
+		}
 		return copyFile(r.cachedJar, dest)
 	}
 	if r.DownloadURL == "" {

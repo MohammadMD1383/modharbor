@@ -12,7 +12,7 @@ Every page here is generated from modharbor's own `--help`, so it always matches
 | [`cache forget`](modharbor_cache_forget.md) | Drop one cached identity |
 | [`cache info`](modharbor_cache_info.md) | Show cache statistics |
 | [`cache path`](modharbor_cache_path.md) | Print the cache file path |
-| [`cache prune`](modharbor_cache_prune.md) | Drop expired API responses |
+| [`cache prune`](modharbor_cache_prune.md) | Drop expired API responses and jars no instance uses |
 | [`completion`](modharbor_completion.md) | Generate a shell completion script |
 | [`config`](modharbor_config.md) | Read and change modharbor's settings |
 | [`config get`](modharbor_config_get.md) | Print one setting |
@@ -27,6 +27,7 @@ Every page here is generated from modharbor's own `--help`, so it always matches
 | [`instances`](modharbor_instances.md) | List the Minecraft instances modharbor can see |
 | [`link`](modharbor_link.md) | Pin a mod to a specific Modrinth project |
 | [`list`](modharbor_list.md) | List the mods installed in an instance |
+| [`lock`](modharbor_lock.md) | Record exactly which jars an instance holds in modharbor.lock |
 | [`migrate`](modharbor_migrate.md) | Copy mods from one instance to another, resolving versions |
 | [`outdated`](modharbor_outdated.md) | Check which mods have a newer compatible version |
 | [`remove`](modharbor_remove.md) | Remove mods from an instance |
@@ -34,6 +35,7 @@ Every page here is generated from modharbor's own `--help`, so it always matches
 | [`scan`](modharbor_scan.md) | Identify every mod in an instance |
 | [`search`](modharbor_search.md) | Search Modrinth |
 | [`self-update`](modharbor_self-update.md) | Update modharbor itself to the latest GitHub release |
+| [`sync`](modharbor_sync.md) | Make mods/ match modharbor.lock exactly |
 | [`unlink`](modharbor_unlink.md) | Remove a manual link so automatic identification resumes |
 | [`update`](modharbor_update.md) | Update installed mods to their newest compatible version |
 | [`version`](modharbor_version.md) | Print version information |

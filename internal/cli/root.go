@@ -119,6 +119,7 @@ Start here:
 			if err := validateLoaderFlag(); err != nil {
 				return err
 			}
+			cmd.SetContext(jarContext(cmd.Context()))
 			// Colour flags are tri-state: unset means auto-detect.
 			if !colourSet {
 				switch {
@@ -171,6 +172,8 @@ Start here:
 		newLinkCmd(),
 		newUnlinkCmd(),
 		newRollbackCmd(),
+		newLockCmd(),
+		newSyncCmd(),
 		newExportCmd(),
 		newImportCmd(),
 		newDoctorCmd(),

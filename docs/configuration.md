@@ -40,6 +40,7 @@ The file is written with `0600` permissions because it can hold API keys.
 | `curseForge.apiKey` | not set | Optional CurseForge API key; see [providers](concepts.md#providers). |
 | `verifyDownloads` | `true` | Check every download against its published SHA-512. |
 | `autoBackup` | `true` | Snapshot replaced jars so [rollback](concepts.md#backups-and-rollback) works. |
+| `disableJarCache` | `false` | Turn off the [jar cache](concepts.md#the-jar-cache): download every jar afresh and keep nothing in `<data dir>/jars`. |
 
 ## Environment variables
 

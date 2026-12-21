@@ -9,6 +9,7 @@ import (
 
 	"github.com/MohammadMD1383/modharbor/internal/app"
 	"github.com/MohammadMD1383/modharbor/internal/config"
+	"github.com/MohammadMD1383/modharbor/internal/jarcache"
 	"github.com/MohammadMD1383/modharbor/internal/store"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
 	"github.com/spf13/cobra"
@@ -21,12 +22,13 @@ func newCacheCmd() *cobra.Command {
 		Short:   "Inspect and clear modharbor's local cache",
 		Long: strings.TrimSpace(`
 Modharbor remembers what each mod is, keyed by file hash, so that repeat
-commands are instant and work offline.
+commands are instant and work offline. It also keeps every jar it downloads
+once, keyed by SHA-512, and hard-links installs from there.
 
-  modharbor cache info     show cache size and entry counts
+  modharbor cache info     show cache size and entry counts, jars included
   modharbor cache path     print the cache file location
   modharbor cache clear    remove every cached resolution, manual links included
-  modharbor cache prune    drop only expired API responses
+  modharbor cache prune    drop expired API responses and jars no instance uses
   modharbor cache forget   drop one cached identity by sha1
 `),
 		Args: cobra.NoArgs,
@@ -42,8 +44,13 @@ commands are instant and work offline.
 				return err
 			}
 			stats := st.Stats()
+			jars, _ := jarCacheAt(a).Stats()
 			if flagJSON {
-				return printJSON(stats)
+				return printJSON(struct {
+					store.Stats
+					Jars        jarcache.Stats `json:"jars"`
+					JarsEnabled bool           `json:"jarCacheEnabled"`
+				}{stats, jars, !a.Config.DisableJarCache})
 			}
 			ui.Heading("Cache", path)
 			ui.Blank()
@@ -53,6 +60,12 @@ commands are instant and work offline.
 			l.Add("Mod identities", ui.Bold(fmt.Sprint(stats.Resolutions)))
 			l.Add("API responses", ui.Bold(fmt.Sprint(stats.CacheEntries)))
 			l.Add("Instances seen", ui.Bold(fmt.Sprint(stats.Instances)))
+			jarState := fmt.Sprintf("%d %s, %s", jars.Entries, plural(jars.Entries, "jar", "jars"), ui.HumanBytes(jars.Bytes))
+			if a.Config.DisableJarCache {
+				jarState += " (disabled)"
+			}
+			l.Add("Jar cache", ui.Bold(jarState))
+			l.Add("Jar cache dir", ui.Muted(jars.Dir))
 			if !stats.UpdatedAt.IsZero() {
 				l.Add("Last written", ui.Muted(stats.UpdatedAt.Format("2006-01-02 15:04:05")))
 			}
@@ -74,21 +87,7 @@ commands are instant and work offline.
 			ui.Success("cache cleared")
 			return nil
 		}),
-		cacheSubCmd("prune", "Drop expired API responses", func(a *app.App, path string) error {
-			st, err := openStore(path)
-			if err != nil {
-				return err
-			}
-			n := st.PruneExpired()
-			if err := st.Save(); err != nil {
-				return fail("%v", err)
-			}
-			if flagJSON {
-				return printJSON(map[string]any{"pruned": n})
-			}
-			ui.Success("pruned %d expired %s", n, plural(n, "entry", "entries"))
-			return nil
-		}),
+		newCachePruneCmd(),
 		cacheSubCmd("forget <sha1>", "Drop one cached identity", func(a *app.App, path string) error {
 			sha := cacheSubArg
 			st, err := openStore(path)
@@ -252,6 +251,7 @@ func runConfigList(cmd *cobra.Command) error {
 			"curseForge":      map[string]any{"baseUrl": a.Config.CurseForge.BaseURL, "apiKey": boolSet(a.Config.CurseForge.APIKey)},
 			"verifyDownloads": a.Config.Update.VerifyDownloads,
 			"autoBackup":      a.Config.Update.AutoBackup,
+			"disableJarCache": a.Config.DisableJarCache,
 		})
 	}
 
@@ -267,6 +267,7 @@ func runConfigList(cmd *cobra.Command) error {
 	l.Add("curseForge.apiKey", secretState(a.Config.CurseForge.APIKey))
 	l.Add("verifyDownloads", ui.Muted(fmt.Sprint(a.Config.Update.VerifyDownloads)))
 	l.Add("autoBackup", ui.Muted(fmt.Sprint(a.Config.Update.AutoBackup)))
+	l.Add("disableJarCache", ui.Muted(fmt.Sprint(a.Config.DisableJarCache)))
 	l.Render()
 	ui.Blank()
 	ui.Hint("change one with `modharbor config set <key> <value>`")
@@ -311,6 +312,8 @@ func configLookup(a *app.App, key string) (string, bool) {
 		return fmt.Sprint(c.Update.VerifyDownloads), true
 	case "autobackup":
 		return fmt.Sprint(c.Update.AutoBackup), true
+	case "disablejarcache":
+		return fmt.Sprint(c.DisableJarCache), true
 	}
 	return "", false
 }
@@ -360,6 +363,12 @@ func configSet(a *app.App, key, value string) error {
 			return err
 		}
 		c.Update.AutoBackup = b
+	case "disablejarcache":
+		b, err := strconv.ParseBool(value)
+		if err != nil {
+			return err
+		}
+		c.DisableJarCache = b
 	default:
 		return fmt.Errorf("unknown setting %q", key)
 	}

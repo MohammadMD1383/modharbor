@@ -147,6 +147,9 @@ Nothing is written unless you confirm, so it is safe to explore with --dry-run.
 			if err != nil {
 				return fail("%v", err)
 			}
+			if !dryRun {
+				refreshLock(cmd.Context(), a, dst)
+			}
 
 			if withConfigs {
 				if err := migrateConfigs(src, dst, dryRun); err != nil {
@@ -543,6 +546,10 @@ func copyTree(src, dst string) error {
 	})
 }
 
+// copyFileTo copies src to dst through a temporary file renamed into place.
+//
+// dst is never opened for writing: a jar in mods/ can be a hard link into the
+// jar cache, and truncating it in place would rewrite the cached bytes too.
 func copyFileTo(src, dst string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
@@ -552,14 +559,30 @@ func copyFileTo(src, dst string) error {
 		return err
 	}
 	defer in.Close()
-	out, err := os.Create(dst)
+	mode := os.FileMode(0o644)
+	if fi, err := in.Stat(); err == nil {
+		mode = fi.Mode().Perm()
+	}
+	out, err := os.CreateTemp(filepath.Dir(dst), ".modharbor-cp-*")
 	if err != nil {
 		return err
 	}
-	defer out.Close()
+	tmpName := out.Name()
+	defer os.Remove(tmpName)
 	buf := make([]byte, 32*1024)
 	if _, err := io.CopyBuffer(out, in, buf); err != nil {
+		out.Close()
 		return err
 	}
-	return out.Sync()
+	if err := out.Sync(); err != nil {
+		out.Close()
+		return err
+	}
+	if err := out.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmpName, mode); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, dst)
 }

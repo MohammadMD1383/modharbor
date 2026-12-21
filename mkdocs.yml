@@ -73,6 +73,7 @@ nav:
       - Configuration: configuration.md
       - Moving to a new Minecraft version: migrating.md
       - Modpacks (.mrpack): modpacks.md
+      - Lockfile and sync: lockfile.md
       - Troubleshooting & FAQ: troubleshooting.md
   - Command reference:
       - reference/commands/index.md
@@ -99,6 +100,7 @@ nav:
       - instances: reference/commands/modharbor_instances.md
       - link: reference/commands/modharbor_link.md
       - list: reference/commands/modharbor_list.md
+      - lock: reference/commands/modharbor_lock.md
       - migrate: reference/commands/modharbor_migrate.md
       - outdated: reference/commands/modharbor_outdated.md
       - remove: reference/commands/modharbor_remove.md
@@ -106,6 +108,7 @@ nav:
       - scan: reference/commands/modharbor_scan.md
       - search: reference/commands/modharbor_search.md
       - self-update: reference/commands/modharbor_self-update.md
+      - sync: reference/commands/modharbor_sync.md
       - unlink: reference/commands/modharbor_unlink.md
       - update: reference/commands/modharbor_update.md
       - version: reference/commands/modharbor_version.md

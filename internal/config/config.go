@@ -44,6 +44,20 @@ type Config struct {
 
 	// Display holds output preferences.
 	Display DisplayConfig `json:"display"`
+
+	// Notify holds update-notification outputs for `watch`.
+	Notify NotifyConfig `json:"notify"`
+}
+
+// NotifyConfig configures where `watch` reports new updates besides the
+// terminal.
+type NotifyConfig struct {
+	// Webhook receives a POST whenever the set of available updates changes.
+	// It can embed a secret (Discord webhook URLs do), which is one more reason
+	// the config file is written 0600.
+	Webhook string `json:"webhook,omitempty"`
+	// WebhookFormat is "auto", "discord", "ntfy" or "json".
+	WebhookFormat string `json:"webhookFormat,omitempty"`
 }
 
 // ProviderConfig configures one upstream API.

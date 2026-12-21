@@ -69,6 +69,7 @@ $ modharbor outdated 1.21.1
 | --- | --- |
 | `instances`, `list`, `scan` | see instances and installed mods (`list` shows whether each runs on the client, server or both; `--known` hides unmatched jars) |
 | `outdated`, `update`, `watch` | check for and apply updates, or poll for new ones |
+| `watch --notify`, `schedule` | desktop or webhook (Discord, ntfy) notifications from a background check |
 | `doctor`, `deps` | find duplicates, missing or mismatched dependencies, wrong-version mods |
 | `search`, `info`, `add`, `remove` | find and install mods with their dependencies |
 | `upgrade` | move an instance to a new Minecraft version in one step; `--check` answers "can I upgrade yet?" |

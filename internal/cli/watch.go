@@ -49,7 +49,13 @@ type watchCycleJSON struct {
 }
 
 func newWatchCmd() *cobra.Command {
-	var every time.Duration
+	var (
+		every         time.Duration
+		once          bool
+		notifyDesktop bool
+		webhook       string
+		webhookFormat string
+	)
 
 	cmd := &cobra.Command{
 		Use:   "watch [instance]",
@@ -65,12 +71,25 @@ so the output is familiar.
 
 Polling needs the network, so watch refuses to run with --offline. Press Ctrl-C
 to stop; a terminal hangup ends it just as cleanly.
+
+--notify posts a desktop notification (libnotify or gdbus on Linux,
+Notification Center on macOS, a toast on Windows) and --webhook posts to a URL
+(Discord and ntfy are detected; anything else gets JSON) whenever a check finds
+updates that the previous check did not. The last result is remembered per
+instance, so restarting watch does not repeat a notification you already got.
+A webhook can also be set once with ` + "`modharbor config set notify.webhook <url>`" + `.
+
+--once runs a single check and exits, which is what a scheduler wants:
+` + "`modharbor schedule install`" + ` registers exactly that.
 `),
 		Example: examples(`
   modharbor watch
   modharbor watch 26.3-fabric-mod --every 15m
   modharbor watch --every 2h --channel beta
   modharbor watch --json
+  modharbor watch --notify
+  modharbor watch --once --notify
+  modharbor watch --webhook https://ntfy.sh/my-mods
 `),
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -83,10 +102,17 @@ to stop; a terminal hangup ends it just as cleanly.
 			if every < watchMinInterval {
 				return fail("--every %s is below the %s minimum; polling faster would hammer the Modrinth API", every, watchMinInterval)
 			}
+			if once && cmd.Flags().Changed("every") {
+				return fail("--every has no effect with --once; let a scheduler decide when to run it (see `modharbor schedule install`)")
+			}
 
 			a, err := bootstrap()
 			if err != nil {
 				return fail("%v", err)
+			}
+			sinks, err := newWatchSinks(a, notifyDesktop, webhook, webhookFormat)
+			if err != nil {
+				return err
 			}
 			inst, err := resolveInstance(a, args)
 			if err != nil {
@@ -101,18 +127,31 @@ to stop; a terminal hangup ends it just as cleanly.
 			ctx, stop := signal.NotifyContext(cmd.Context(), syscall.SIGINT, syscall.SIGTERM)
 			defer stop()
 
-			return watchLoop(ctx, a, inst, every)
+			if once {
+				return watchOnce(ctx, a, inst, sinks)
+			}
+			return runWatchLoop(ctx, a, inst, every, sinks)
 		},
 	}
 
-	cmd.Flags().DurationVar(&every, "every", watchDefaultInterval,
+	f := cmd.Flags()
+	f.DurationVar(&every, "every", watchDefaultInterval,
 		fmt.Sprintf("how often to check for updates, minimum %s", watchMinInterval))
+	f.BoolVar(&once, "once", false, "check once, report what changed since the last check, and exit (for schedulers)")
+	f.BoolVar(&notifyDesktop, "notify", false, "show a desktop notification when new updates appear")
+	f.StringVar(&webhook, "webhook", "", "POST new updates to this URL (default: config notify.webhook)")
+	f.StringVar(&webhookFormat, "webhook-format", "", "webhook payload: auto, discord, ntfy or json (default: auto)")
 	return cmd
 }
 
-// watchLoop polls until ctx ends. It returns nil on every exit, including a
-// cancelled context, because a user pressing Ctrl-C is not an error.
+// watchLoop polls until ctx ends with no notification outputs.
 func watchLoop(ctx context.Context, a *app.App, inst *instance.Info, every time.Duration) error {
+	return runWatchLoop(ctx, a, inst, every, &watchSinks{})
+}
+
+// runWatchLoop polls until ctx ends. It returns nil on every exit, including a
+// cancelled context, because a user pressing Ctrl-C is not an error.
+func runWatchLoop(ctx context.Context, a *app.App, inst *instance.Info, every time.Duration, sinks *watchSinks) error {
 	// The Modrinth client is built lazily on first use and caches project
 	// metadata for CacheTTL. A watcher lives far longer than that default, so
 	// the cache is tied to the poll interval: otherwise a release published
@@ -160,6 +199,13 @@ func watchLoop(ctx context.Context, a *app.App, inst *instance.Info, every time.
 			}
 
 			prev, haveBase = res.sig, true
+
+			// Notifications compare against the remembered check rather than
+			// the in-memory baseline, so a restarted watcher stays quiet
+			// about updates it already announced.
+			if sinks.active() {
+				watchNotify(ctx, a, inst, res, sinks)
+			}
 		}
 
 		if !sleepUntilCycle(ctx, every) {

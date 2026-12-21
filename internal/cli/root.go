@@ -163,6 +163,7 @@ Start here:
 		newListCmd(),
 		newOutdatedCmd(),
 		newWatchCmd(),
+		newScheduleCmd(),
 		newUpdateCmd(),
 		newUpgradeCmd(),
 		newMigrateCmd(),

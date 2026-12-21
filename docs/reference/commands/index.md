@@ -33,6 +33,10 @@ Every page here is generated from modharbor's own `--help`, so it always matches
 | [`remove`](modharbor_remove.md) | Remove mods from an instance |
 | [`rollback`](modharbor_rollback.md) | Restore the mods replaced by the last migrate or update |
 | [`scan`](modharbor_scan.md) | Identify every mod in an instance |
+| [`schedule`](modharbor_schedule.md) | Check for mod updates in the background on a timer |
+| [`schedule install`](modharbor_schedule_install.md) | Run a background update check for an instance on a timer |
+| [`schedule remove`](modharbor_schedule_remove.md) | Remove the background update check for an instance |
+| [`schedule status`](modharbor_schedule_status.md) | List the scheduled update checks |
 | [`search`](modharbor_search.md) | Search Modrinth |
 | [`self-update`](modharbor_self-update.md) | Update modharbor itself to the latest GitHub release |
 | [`sync`](modharbor_sync.md) | Make mods/ match modharbor.lock exactly |

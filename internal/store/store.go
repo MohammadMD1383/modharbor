@@ -81,7 +81,9 @@ type Document struct {
 	Cache         map[string]CacheEntry `json:"cache,omitempty"`
 	// Instances maps an instance path to its last-seen identity.
 	Instances map[string]InstanceRecord `json:"instances,omitempty"`
-	UpdatedAt time.Time                 `json:"updatedAt"`
+	// Watches maps an instance path to what the last update check reported.
+	Watches   map[string]WatchRecord `json:"watches,omitempty"`
+	UpdatedAt time.Time              `json:"updatedAt"`
 }
 
 // InstanceRecord remembers per-instance observations.
@@ -112,6 +114,7 @@ func Open(path string) (*Store, error) {
 			Resolutions:   map[string]Resolution{},
 			Cache:         map[string]CacheEntry{},
 			Instances:     map[string]InstanceRecord{},
+			Watches:       map[string]WatchRecord{},
 		},
 		path: path,
 	}
@@ -140,6 +143,9 @@ func Open(path string) (*Store, error) {
 	}
 	if doc.Instances == nil {
 		doc.Instances = map[string]InstanceRecord{}
+	}
+	if doc.Watches == nil {
+		doc.Watches = map[string]WatchRecord{}
 	}
 	s.doc = doc
 	return s, nil

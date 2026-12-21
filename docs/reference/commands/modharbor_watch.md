@@ -15,6 +15,16 @@ so the output is familiar.
 Polling needs the network, so watch refuses to run with --offline. Press Ctrl-C
 to stop; a terminal hangup ends it just as cleanly.
 
+--notify posts a desktop notification (libnotify or gdbus on Linux,
+Notification Center on macOS, a toast on Windows) and --webhook posts to a URL
+(Discord and ntfy are detected; anything else gets JSON) whenever a check finds
+updates that the previous check did not. The last result is remembered per
+instance, so restarting watch does not repeat a notification you already got.
+A webhook can also be set once with `modharbor config set notify.webhook <url>`.
+
+--once runs a single check and exits, which is what a scheduler wants:
+`modharbor schedule install` registers exactly that.
+
 ## Usage
 
 ```text
@@ -28,6 +38,9 @@ modharbor watch
 modharbor watch 26.3-fabric-mod --every 15m
 modharbor watch --every 2h --channel beta
 modharbor watch --json
+modharbor watch --notify
+modharbor watch --once --notify
+modharbor watch --webhook https://ntfy.sh/my-mods
 ```
 
 ## Flags
@@ -35,6 +48,10 @@ modharbor watch --json
 | Flag | Default | Description |
 | --- | --- | --- |
 | `--every <duration>` | `30m0s` | how often to check for updates, minimum 1m0s |
+| `--notify` |  | show a desktop notification when new updates appear |
+| `--once` |  | check once, report what changed since the last check, and exit (for schedulers) |
+| `--webhook <string>` |  | POST new updates to this URL (default: config notify.webhook) |
+| `--webhook-format <string>` |  | webhook payload: auto, discord, ntfy or json (default: auto) |
 
 Every command also accepts the [global flags](global-flags.md) (`--instance`, `--json`, `--channel`, `--mc-version`, `--offline` and more).
 

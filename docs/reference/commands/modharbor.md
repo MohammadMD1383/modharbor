@@ -47,6 +47,7 @@ modharbor [command]
 | [`remove`](modharbor_remove.md) | Remove mods from an instance |
 | [`rollback`](modharbor_rollback.md) | Restore the mods replaced by the last migrate or update |
 | [`scan`](modharbor_scan.md) | Identify every mod in an instance |
+| [`schedule`](modharbor_schedule.md) | Check for mod updates in the background on a timer |
 | [`search`](modharbor_search.md) | Search Modrinth |
 | [`self-update`](modharbor_self-update.md) | Update modharbor itself to the latest GitHub release |
 | [`sync`](modharbor_sync.md) | Make mods/ match modharbor.lock exactly |

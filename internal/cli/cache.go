@@ -10,6 +10,7 @@ import (
 	"github.com/MohammadMD1383/modharbor/internal/app"
 	"github.com/MohammadMD1383/modharbor/internal/config"
 	"github.com/MohammadMD1383/modharbor/internal/jarcache"
+	"github.com/MohammadMD1383/modharbor/internal/notify"
 	"github.com/MohammadMD1383/modharbor/internal/store"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
 	"github.com/spf13/cobra"
@@ -253,6 +254,7 @@ func runConfigList(cmd *cobra.Command) error {
 			"verifyDownloads": a.Config.Update.VerifyDownloads,
 			"autoBackup":      a.Config.Update.AutoBackup,
 			"disableJarCache": a.Config.DisableJarCache,
+			"notify":          map[string]any{"webhook": boolSet(a.Config.Notify.Webhook), "webhookFormat": a.Config.Notify.WebhookFormat},
 		})
 	}
 
@@ -272,6 +274,7 @@ func runConfigList(cmd *cobra.Command) error {
 	l.Add("verifyDownloads", ui.Muted(fmt.Sprint(a.Config.Update.VerifyDownloads)))
 	l.Add("autoBackup", ui.Muted(fmt.Sprint(a.Config.Update.AutoBackup)))
 	l.Add("disableJarCache", ui.Muted(fmt.Sprint(a.Config.DisableJarCache)))
+	l.Add("notify.webhook", secretState(a.Config.Notify.Webhook))
 	l.Render()
 	ui.Blank()
 	ui.Hint("change one with `modharbor config set <key> <value>`")
@@ -327,6 +330,10 @@ func configLookup(a *app.App, key string) (string, bool) {
 		return fmt.Sprint(c.Update.AutoBackup), true
 	case "disablejarcache":
 		return fmt.Sprint(c.DisableJarCache), true
+	case "notify.webhook":
+		return c.Notify.Webhook, true
+	case "notify.webhookformat":
+		return c.Notify.WebhookFormat, true
 	}
 	return "", false
 }
@@ -396,6 +403,19 @@ func configSet(a *app.App, key, value string) error {
 			return err
 		}
 		c.DisableJarCache = b
+	case "notify.webhook":
+		if value != "" {
+			if _, err := notify.ParseWebhookURL(value); err != nil {
+				return err
+			}
+		}
+		c.Notify.Webhook = value
+	case "notify.webhookformat":
+		f, err := notify.ParseFormat(value)
+		if err != nil {
+			return err
+		}
+		c.Notify.WebhookFormat = string(f)
 	default:
 		return fmt.Errorf("unknown setting %q", key)
 	}

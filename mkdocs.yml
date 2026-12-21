@@ -74,6 +74,7 @@ nav:
       - Moving to a new Minecraft version: migrating.md
       - Modpacks (.mrpack): modpacks.md
       - Lockfile and sync: lockfile.md
+      - Update notifications: notifications.md
       - Troubleshooting & FAQ: troubleshooting.md
   - Command reference:
       - reference/commands/index.md
@@ -106,6 +107,10 @@ nav:
       - remove: reference/commands/modharbor_remove.md
       - rollback: reference/commands/modharbor_rollback.md
       - scan: reference/commands/modharbor_scan.md
+      - schedule: reference/commands/modharbor_schedule.md
+      - schedule install: reference/commands/modharbor_schedule_install.md
+      - schedule remove: reference/commands/modharbor_schedule_remove.md
+      - schedule status: reference/commands/modharbor_schedule_status.md
       - search: reference/commands/modharbor_search.md
       - self-update: reference/commands/modharbor_self-update.md
       - sync: reference/commands/modharbor_sync.md

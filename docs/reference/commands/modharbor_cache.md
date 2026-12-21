@@ -5,13 +5,14 @@
 Inspect and clear modharbor's local cache.
 
 Modharbor remembers what each mod is, keyed by file hash, so that repeat
-commands are instant and work offline.
+commands are instant and work offline. It also keeps every jar it downloads
+once, keyed by SHA-512, and hard-links installs from there.
 
 ```text
-modharbor cache info     show cache size and entry counts
+modharbor cache info     show cache size and entry counts, jars included
 modharbor cache path     print the cache file location
 modharbor cache clear    remove every cached resolution, manual links included
-modharbor cache prune    drop only expired API responses
+modharbor cache prune    drop expired API responses and jars no instance uses
 modharbor cache forget   drop one cached identity by sha1
 ```
 
@@ -32,7 +33,7 @@ Aliases: `state`
 | [`forget`](modharbor_cache_forget.md) | Drop one cached identity |
 | [`info`](modharbor_cache_info.md) | Show cache statistics |
 | [`path`](modharbor_cache_path.md) | Print the cache file path |
-| [`prune`](modharbor_cache_prune.md) | Drop expired API responses |
+| [`prune`](modharbor_cache_prune.md) | Drop expired API responses and jars no instance uses |
 
 Every command also accepts the [global flags](global-flags.md) (`--instance`, `--json`, `--channel`, `--mc-version`, `--offline` and more).
 

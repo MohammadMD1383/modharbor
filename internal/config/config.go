@@ -29,6 +29,10 @@ type Config struct {
 	// CacheDir holds the content-addressed blob cache.
 	CacheDir string `json:"cacheDir,omitempty"`
 
+	// DisableJarCache turns off the content-addressed jar cache under the
+	// data directory: every install downloads afresh and nothing is kept.
+	DisableJarCache bool `json:"disableJarCache,omitempty"`
+
 	// Modrinth holds Modrinth API settings.
 	Modrinth ProviderConfig `json:"modrinth"`
 
@@ -130,6 +134,10 @@ type Paths struct {
 	DataDir    string
 	CacheDir   string
 	StateFile  string
+	// JarCacheDir holds the content-addressed jar cache. It sits under the
+	// data directory, which is usually on the same filesystem as the game,
+	// so installs can hard-link from it.
+	JarCacheDir string
 }
 
 // DefaultPaths derives XDG paths for the current platform.
@@ -172,6 +180,7 @@ func DefaultPaths() (Paths, error) {
 		p.DataDir = filepath.Join(home, ".local", "share", "modharbor")
 	}
 	p.StateFile = filepath.Join(p.DataDir, "state.json")
+	p.JarCacheDir = filepath.Join(p.DataDir, "jars")
 
 	return p, nil
 }

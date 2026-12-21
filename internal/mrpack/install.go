@@ -15,6 +15,7 @@ import (
 
 	"github.com/MohammadMD1383/modharbor/internal/hashutil"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
+	"github.com/MohammadMD1383/modharbor/internal/jarcache"
 	"github.com/MohammadMD1383/modharbor/internal/provider/modrinth"
 )
 
@@ -71,13 +72,29 @@ func InstallWithProgress(ctx context.Context, mr *modrinth.Client, pack *Modpack
 			}
 		}
 
-		url, err := resolveURL(ctx, mr, pack, f)
+		dest := filepath.Join(modsDir, f.Name())
+		// A jar the content-addressed cache holds needs no URL at all, which
+		// is what lets a re-import work offline.
+		hit, err := jarcache.From(ctx).Link(f.SHA512(), dest)
 		if err != nil {
 			return installed, skipped, fmt.Errorf("%s: %w", f.Name(), err)
 		}
-		dest := filepath.Join(modsDir, f.Name())
-		if err := downloadInto(ctx, url, dest, want, int64(f.FileSize), f.Name(), onProgress); err != nil {
-			return installed, skipped, fmt.Errorf("%s: %w", f.Name(), err)
+		if !hit {
+			if jarcache.Offline(ctx) {
+				return installed, skipped, fmt.Errorf("%s: %w", f.Name(), jarcache.ErrOffline)
+			}
+			url, err := resolveURL(ctx, mr, pack, f)
+			if err != nil {
+				return installed, skipped, fmt.Errorf("%s: %w", f.Name(), err)
+			}
+			if err := downloadInto(ctx, url, dest, want, int64(f.FileSize), f.Name(), onProgress); err != nil {
+				return installed, skipped, fmt.Errorf("%s: %w", f.Name(), err)
+			}
+			if c := jarcache.From(ctx); c != nil {
+				// Best effort: a cache that cannot be written never fails
+				// an import. A recorded sha512 must match, as Put verifies.
+				_, _ = c.Put(dest, f.SHA512())
+			}
 		}
 		if want != "" {
 			// A pack can list the same file twice; recording it now stops the

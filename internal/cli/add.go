@@ -74,6 +74,9 @@ considered, and only release builds unless --channel beta or alpha is given.
 			if err != nil {
 				return fail("%v", err)
 			}
+			if !dryRun && len(installed) > 0 {
+				refreshLock(ctx, a, inst)
+			}
 
 			if flagJSON {
 				return printJSON(map[string]any{
@@ -326,6 +329,7 @@ back; pass --purge to delete them instead. Without a terminal to confirm on,
 						return fail("could not move %s to the backup: %v", m.FileName, err)
 					}
 				}
+				refreshLock(cmd.Context(), a, inst)
 			}
 
 			if flagJSON {

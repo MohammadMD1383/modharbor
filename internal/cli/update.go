@@ -174,6 +174,7 @@ everything, or --dry-run to see the list first.
 			if err != nil {
 				return fail("%v", err)
 			}
+			refreshLock(cmd.Context(), a, inst)
 			if quietSummary {
 				ui.Blank()
 				ui.Success("updated %d mod(s)", rep.Installed+rep.Replaced+rep.Reinstalled)

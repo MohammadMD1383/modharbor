@@ -207,8 +207,49 @@ so a second run makes far fewer requests.
 
 | Command | Effect |
 | --- | --- |
-| `modharbor cache prune` | drop expired API responses |
+| `modharbor cache prune` | drop expired API responses, and jars in the jar cache no instance uses |
 | `modharbor cache forget <sha1>` | forget one identity, so the jar is identified again |
-| `modharbor cache clear` | delete the state file and start over; this also forgets manual links |
+| `modharbor cache clear` | delete the state file and start over; this also forgets manual links (the jar cache is left alone) |
 
 With `--offline` every command uses only this cache and makes no requests.
+
+## The jar cache
+
+Every jar modharbor downloads — through `add`, `update`, `migrate`, `import`
+or `sync` — is verified and then kept once in a content-addressed cache, named
+by its SHA-512:
+
+```text
+~/.local/share/modharbor/jars/<first two hex digits>/<sha512>
+```
+
+(the data directory: `$XDG_DATA_HOME/modharbor/jars` when set,
+`%USERPROFILE%\AppData\Local\modharbor\jars` on Windows).
+
+Installing a jar the cache already holds makes no request at all. The jar is
+**hard-linked** from the cache into `mods/`, so ten instances with the same
+Sodium share one copy on disk; when the cache and the instance are on
+different drives, or the filesystem has no hard links, it is copied instead.
+That makes a second migration of the same pack nearly instant, and lets
+`sync` and `import` restore jars they have seen before with `--offline`.
+(`migrate` and `update` still need Modrinth to decide *which* build to
+install; only the download is served from the cache.)
+
+Safety rules:
+
+- An entry is re-hashed every time it is served. One whose bytes no longer
+  match its name is deleted and downloaded again, never installed.
+- modharbor never writes into a jar in place: every install, replacement and
+  restore writes a temporary file and renames it over the old one. Because a
+  hard-linked jar shares its bytes with the cache, **do not edit jars in
+  `mods/` in place** with other tools; delete or replace the file instead.
+- A failed download never leaves a broken jar behind, cached or installed.
+
+`modharbor cache info` shows how many jars the cache holds and their size.
+`modharbor cache prune` removes the jars no instance uses: a jar is kept while
+any known instance has it in `mods/` or pins it in its
+[`modharbor.lock`](lockfile.md). Add `--dry-run` to see what would go.
+
+To turn the cache off, run `modharbor config set disableJarCache true`.
+Nothing is stored or linked from then on; `cache info` and `cache prune` still
+work on what it already holds.

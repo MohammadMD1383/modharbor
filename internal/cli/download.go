@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MohammadMD1383/modharbor/internal/jarcache"
 	"github.com/MohammadMD1383/modharbor/internal/provider/modrinth"
 	"github.com/MohammadMD1383/modharbor/internal/ui"
 )
@@ -108,7 +109,18 @@ func transferTotal(tr *transfer, resp *http.Response) int64 {
 // tr may be nil, in which case the transfer happens silently. When it is not,
 // the bar is cleared on every return path — including a checksum mismatch —
 // so a failed download cannot leave progress stuck on screen.
+//
+// A jar the content-addressed cache already holds is linked into place without
+// any network traffic, and a fresh download is added to the cache.
 func fetchFile(ctx context.Context, url, dest, wantSHA512 string, tr *transfer) error {
+	_, err := jarcache.Fetch(ctx, wantSHA512, dest, func() error {
+		return fetchOnce(ctx, url, dest, wantSHA512, tr)
+	})
+	return err
+}
+
+// fetchOnce performs the network transfer for fetchFile.
+func fetchOnce(ctx context.Context, url, dest, wantSHA512 string, tr *transfer) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err

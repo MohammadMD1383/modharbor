@@ -115,6 +115,9 @@ func (f File) Name() string {
 // SHA1 returns the file's declared SHA-1 digest, normalised.
 func (f File) SHA1() string { return hashutil.Normalize(f.Hashes["sha1"]) }
 
+// SHA512 returns the file's declared SHA-512 digest, normalised, or "".
+func (f File) SHA512() string { return hashutil.Normalize(f.Hashes["sha512"]) }
+
 // Dependency describes one entry of the manifest's `dependencies` map.
 //
 // It is Modrinth's version of the concept: a project, a specific version, the

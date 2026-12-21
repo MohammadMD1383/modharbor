@@ -169,7 +169,7 @@ func installProjects(ctx context.Context, a *app.App, inst *instance.Info, proje
 					return nil, nil, fmt.Errorf("backing up %s: %w", file.Filename, err)
 				}
 			}
-			if err := copyFileTo(staged, filepath.Join(modsDir, file.Filename)); err != nil {
+			if err := placeJar(ctx, staged, file.SHA512(), filepath.Join(modsDir, file.Filename)); err != nil {
 				return nil, nil, fmt.Errorf("installing %s: %w", proj.Title, err)
 			}
 			verbosef("verified %s sha1=%s sha512=%s", file.Filename,

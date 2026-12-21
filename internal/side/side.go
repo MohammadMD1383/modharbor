@@ -138,7 +138,7 @@ func (s Side) SkipReason(target Side) string {
 // should carry no env map at all (the spec treats that as required on both).
 func Env(clientSide, serverSide, jarEnv string) (client, server string, ok bool) {
 	c, s := modrinthValue(clientSide), modrinthValue(serverSide)
-	if c != "" && s != "" && !(c == Unsupported && s == Unsupported) {
+	if c != "" && s != "" && (c != Unsupported || s != Unsupported) {
 		return c, s, true
 	}
 	switch Of(clientSide, serverSide, jarEnv) {

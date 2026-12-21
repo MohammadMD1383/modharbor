@@ -350,7 +350,9 @@ func TestLauncherRoots(t *testing.T) {
 		modrinth := mkdir(t, filepath.Join(data, "ModrinthApp", "profiles"))
 		theseus := mkdir(t, filepath.Join(data, "com.modrinth.theseus", "profiles"))
 		cf := mkdir(t, filepath.Join(home, "curseforge", "minecraft", "Instances"))
-		atl := mkdir(t, filepath.Join(data, "atlauncher", "instances"))
+		// ATLauncher is checked before atlauncher; on a case-insensitive
+		// filesystem (macOS, Windows) the two are the same folder.
+		atl := mkdir(t, filepath.Join(data, "ATLauncher", "instances"))
 		got := LauncherRoots(Env{GOOS: "linux", Home: home})
 		wantRoots := []string{custom, flatpak, modrinth, theseus, cf, atl}
 		if strings.Join(got, "\n") != strings.Join(wantRoots, "\n") {

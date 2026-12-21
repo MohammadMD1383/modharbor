@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -339,6 +340,11 @@ type fakeScheduler struct {
 
 func useFakeScheduler(t *testing.T, goos string) *fakeScheduler {
 	t.Helper()
+	if runtime.GOOS == "windows" && goos != "windows" {
+		// The fake executable is a Unix path, which filepath.Abs on a
+		// Windows host turns into a drive path.
+		t.Skip("simulates a Unix scheduler with Unix paths")
+	}
 	home := t.TempDir()
 	f := &fakeScheduler{}
 	f.sys = &schedule.System{

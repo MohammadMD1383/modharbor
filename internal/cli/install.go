@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/MohammadMD1383/modharbor/internal/app"
+	"github.com/MohammadMD1383/modharbor/internal/compat"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
-	"github.com/MohammadMD1383/modharbor/internal/migrate"
 	"github.com/MohammadMD1383/modharbor/internal/modmeta"
 	"github.com/MohammadMD1383/modharbor/internal/provider/modrinth"
 )
@@ -26,11 +26,21 @@ import (
 // withDeps is true, which is how things like "Sodium" and its core library
 // both land in the folder.
 //
+// The new projects are then resolved together with what is installed (see
+// package compat): each offers its newest compatible build and a few older
+// ones, the installed jars and the loader are fixed, and the builds picked
+// are the newest that satisfy every declared range. A build that needs a
+// newer loader than the instance has is passed over for an older one, and
+// when none fits the command fails. A mod that still breaks, or is broken by,
+// something already installed or planned is reported; ask (when non-nil) is
+// asked whether to install it anyway, and a "no" leaves it out.
+//
 // When dryRun is set the function resolves exactly as far as it otherwise
 // would and reports the same plan, but skips the download and the write.
 // Resolution needs the API, so a dry run still talks to Modrinth; what it must
-// never do is put a jar on disk and then claim it wrote nothing.
-func installProjects(ctx context.Context, a *app.App, inst *instance.Info, projects []string, withDeps bool, dryRun bool, channel modrinth.Channel) ([]installedMod, []string, error) {
+// never do is put a jar on disk and then claim it wrote nothing. Without the
+// jars, a dry run checks only what Modrinth itself declares.
+func installProjects(ctx context.Context, a *app.App, inst *instance.Info, projects []string, withDeps bool, dryRun bool, channel modrinth.Channel, ask func(title string, issues []compat.Issue) bool) ([]installedMod, []string, error) {
 	cli := a.MR()
 	loader := loaderName(inst.Type)
 	if loader == "" {
@@ -38,13 +48,17 @@ func installProjects(ctx context.Context, a *app.App, inst *instance.Info, proje
 	}
 
 	modsDir := inst.ModsDirOrDefault()
-	existing, err := installedIndex(ctx, a, inst)
+	rows, existing, err := installedRows(ctx, a, inst)
 	if err != nil {
 		return nil, nil, err
 	}
 
+	type planned struct {
+		proj       *modrinth.Project
+		candidates []modrinth.Version
+	}
 	var (
-		installed []installedMod
+		plan      []planned
 		skipped   []string
 		seen      = map[string]bool{}
 		queue     = projects
@@ -74,6 +88,10 @@ func installProjects(ctx context.Context, a *app.App, inst *instance.Info, proje
 		if err != nil {
 			return nil, nil, fmt.Errorf("resolving %s: %w", ref, err)
 		}
+		if seen[proj.ID] && proj.ID != ref {
+			continue
+		}
+		seen[proj.ID] = true
 
 		verbosef("resolved %q to %s (%s)", ref, proj.Title, proj.ID)
 
@@ -88,75 +106,172 @@ func installProjects(ctx context.Context, a *app.App, inst *instance.Info, proje
 		if len(candidates) == 0 {
 			return nil, nil, fmt.Errorf("%s: %s", proj.Title, reason)
 		}
-		ver := &candidates[0]
-		file, _ := ver.PrimaryFile()
-		url, err := cli.CDNURL(ctx, file)
-		if err != nil {
-			url = file.URL
+		if len(candidates) > addCandidates {
+			candidates = candidates[:addCandidates]
 		}
+		plan = append(plan, planned{proj: proj, candidates: candidates})
 
-		// The newest build can declare a loader range the instance does not
-		// meet (Fabric Language Kotlin 1.14 needs Fabric Loader 0.19.5), and
-		// installing it leaves a game that refuses to start. The jar is
-		// fetched to a scratch directory and checked first; older builds are
-		// tried until one fits. A dry run downloads nothing and shows the
-		// newest build.
-		var staged, note string
-		if !dryRun {
-			if scratch == "" {
-				if scratch, err = os.MkdirTemp("", "modharbor-add-*"); err != nil {
-					return nil, nil, err
-				}
-				defer os.RemoveAll(scratch)
-			}
-			var problem string
-			for k := 0; k < len(candidates) && k < 8; k++ {
-				v := &candidates[k]
-				f, _ := v.PrimaryFile()
-				u, err := cli.CDNURL(ctx, f)
-				if err != nil {
-					u = f.URL
-				}
-				path := filepath.Join(scratch, f.Filename)
-				if err := downloadInto(ctx, u, path, f.SHA512(), addTransfer(bar, processed-1, processed+len(queue), proj.Title, f.Size)); err != nil {
-					return nil, nil, fmt.Errorf("downloading %s: %w", proj.Title, err)
-				}
-				if p := migrate.LoaderProblem(path, inst); p != "" {
-					if problem == "" {
-						problem = p
+		// No ui.Task here on purpose: the caller renders the result list once,
+		// from the returned slices. Printing here too duplicated every line and
+		// put a stray row on stdout ahead of the JSON under --json.
+		if withDeps {
+			for _, dep := range candidates[0].Dependencies {
+				switch strings.ToLower(dep.DependencyType) {
+				case modrinth.DependencyRequired:
+					if dep.ProjectID != "" && !seen[dep.ProjectID] {
+						queue = append(queue, dep.ProjectID)
 					}
-					continue
 				}
-				ver, file, url, staged = v, f, u, path
-				if k > 0 {
-					note = "newer builds need " + problem
-				}
-				break
 			}
-			if staged == "" {
-				return nil, nil, fmt.Errorf("%s: every recent build needs %s; install a newer loader first", proj.Title, problem)
+		}
+	}
+	if len(plan) == 0 {
+		return nil, skipped, nil
+	}
+
+	// ── resolve the new builds against each other and what is installed ──
+	type source struct {
+		version *modrinth.Version
+		file    modrinth.File
+		url     string
+		path    string
+	}
+	sources := map[*compat.Build]*source{}
+	prob := &compat.Problem{Scope: "for MC " + inst.MCVersion}
+	fetched := 0
+	loadErr := map[string]error{}
+	prob.Load = func(m *compat.Mod, b *compat.Build) (err error) {
+		defer func() {
+			if err != nil {
+				loadErr[m.Key] = err
+			}
+		}()
+		src := sources[b]
+		b.Loaded = true
+		if dryRun {
+			return nil
+		}
+		if scratch == "" {
+			dir, err := os.MkdirTemp("", "modharbor-add-*")
+			if err != nil {
+				return err
+			}
+			scratch = dir
+		}
+		u, err := cli.CDNURL(ctx, src.file)
+		if err != nil {
+			u = src.file.URL
+		}
+		path := filepath.Join(scratch, src.file.SHA1()+".jar")
+		if _, err := os.Stat(path); err != nil {
+			if err := downloadInto(ctx, u, path, src.file.SHA512(), addTransfer(bar, fetched, len(plan), m.Title, src.file.Size)); err != nil {
+				return fmt.Errorf("downloading %s: %w", m.Title, err)
+			}
+			fetched++
+		}
+		src.url, src.path = u, path
+		meta, _ := modmeta.Read(path)
+		nested, _ := modmeta.ReadNested(path)
+		b.Provides = compat.Provides(meta, nested)
+		b.Constraints = append(b.Constraints, compat.FromMeta(meta)...)
+		return nil
+	}
+	newMods := make([]*compat.Mod, len(plan))
+	for i, pl := range plan {
+		m := &compat.Mod{Key: pl.proj.ID, Project: pl.proj.ID, Title: pl.proj.Title}
+		for k := range pl.candidates {
+			v := &pl.candidates[k]
+			f, _ := v.PrimaryFile()
+			b := &compat.Build{VersionID: v.ID, Version: v.VersionNumber, Constraints: compat.FromModrinth(v.Dependencies)}
+			sources[b] = &source{version: v, file: f}
+			m.Builds = append(m.Builds, b)
+		}
+		newMods[i] = m
+		prob.Mods = append(prob.Mods, m)
+	}
+	prob.Mods = append(prob.Mods, installedSet(ctx, a, inst, rows)...)
+	if l := loaderFixedMod(inst); l != nil {
+		prob.Mods = append(prob.Mods, l)
+	}
+	sol := compat.Solve(prob)
+	if scratch != "" {
+		defer os.RemoveAll(scratch)
+	}
+
+	byKey := map[string][]compat.Issue{}
+	for _, is := range sol.Issues {
+		byKey[is.ModKey] = append(byKey[is.ModKey], is)
+		if is.WithKey != is.ModKey {
+			byKey[is.WithKey] = append(byKey[is.WithKey], is)
+		}
+	}
+
+	var installed []installedMod
+	for i, m := range newMods {
+		k := sol.Picks[i]
+		if k < 0 {
+			if err := loadErr[m.Key]; err != nil {
+				return nil, nil, err
+			}
+			return nil, nil, fmt.Errorf("%s: no build could be used", m.Title)
+		}
+		b := m.Builds[k]
+		src := sources[b]
+		if !dryRun && src.path == "" {
+			if err := loadErr[m.Key]; err != nil {
+				return nil, nil, err
+			}
+			return nil, nil, fmt.Errorf("%s: no build could be downloaded", m.Title)
+		}
+		var hard []compat.Issue
+		for _, is := range byKey[m.Key] {
+			if is.Hard() && (is.WithKey == "loader" || is.ModKey == "loader") {
+				return nil, nil, fmt.Errorf("%s: every recent build needs %s %s (instance has %s); install a newer loader first",
+					m.Title, loaderModIDOf(inst), is.Range, inst.LoaderVersion)
+			}
+			if is.Hard() {
+				hard = append(hard, is)
+			}
+		}
+		note := ""
+		if k > 0 {
+			note = "held back: " + sol.Reasons[i]
+		}
+		if len(hard) > 0 && ask != nil {
+			// The live line must be gone before a question is printed.
+			bar.Stop()
+		}
+		if len(hard) > 0 && ask != nil && !ask(m.Title, hard) {
+			continue
+		}
+		file := src.file
+		url := src.url
+		if url == "" {
+			if u, err := cli.CDNURL(ctx, file); err == nil {
+				url = u
+			} else {
+				url = file.URL
 			}
 		}
 		verbosef("selected %s %s for MC %s / %s (%s from %s)",
-			proj.Title, ver.VersionNumber, inst.MCVersion, loader,
-			file.Filename, url)
+			m.Title, src.version.VersionNumber, inst.MCVersion, loader, file.Filename, url)
 
 		mod := installedMod{
-			name:     proj.Title,
-			version:  ver.VersionNumber,
-			filename: file.Filename,
-			sha1:     file.SHA1(),
-			sha512:   file.SHA512(),
-			url:      url,
-			size:     file.Size,
-			dryRun:   dryRun,
-			note:     note,
+			name:      m.Title,
+			version:   src.version.VersionNumber,
+			filename:  file.Filename,
+			sha1:      file.SHA1(),
+			sha512:    file.SHA512(),
+			url:       url,
+			size:      file.Size,
+			dryRun:    dryRun,
+			note:      note,
+			conflicts: byKey[m.Key],
 		}
 
 		// A dry run resolves exactly as far as it otherwise would — that needs
 		// the API — but must never put a jar on disk and then report that it
-		// wrote nothing. The transfer exists only to draw the progress bar, so
-		// there is nothing to construct when no download happens.
+		// wrote nothing.
 		if !dryRun {
 			// A jar with the same file name is about to be overwritten. Keep
 			// a copy in a restorable snapshot first; add used to overwrite it
@@ -169,43 +284,60 @@ func installProjects(ctx context.Context, a *app.App, inst *instance.Info, proje
 					return nil, nil, fmt.Errorf("backing up %s: %w", file.Filename, err)
 				}
 			}
-			if err := copyFileTo(staged, filepath.Join(modsDir, file.Filename)); err != nil {
-				return nil, nil, fmt.Errorf("installing %s: %w", proj.Title, err)
+			if err := copyFileTo(src.path, filepath.Join(modsDir, file.Filename)); err != nil {
+				return nil, nil, fmt.Errorf("installing %s: %w", m.Title, err)
 			}
 			verbosef("verified %s sha1=%s sha512=%s", file.Filename,
 				shortDigest(file.SHA1()), shortDigest(file.SHA512()))
 		}
 		installed = append(installed, mod)
-
-		// No ui.Task here on purpose: the caller renders the result list once,
-		// from the returned slices. Printing here too duplicated every line and
-		// put a stray row on stdout ahead of the JSON under --json.
-		if withDeps {
-			for _, dep := range ver.Dependencies {
-				switch strings.ToLower(dep.DependencyType) {
-				case "required":
-					if dep.ProjectID != "" && !seen[dep.ProjectID] {
-						queue = append(queue, dep.ProjectID)
-					}
-				}
-			}
-		}
 	}
 
 	return installed, skipped, nil
 }
 
-// installedIndex maps project ids already present in an instance to their
-// file names.
-func installedIndex(ctx context.Context, a *app.App, inst *instance.Info) (map[string]ScannedMod, error) {
+// addCandidates bounds the builds of one project add considers: the newest
+// and a few older ones to fall back to.
+const addCandidates = 9
+
+// loaderFixedMod is the instance's loader as a fixed member of a compat
+// problem, so loader ranges are checked like any other.
+func loaderFixedMod(inst *instance.Info) *compat.Mod {
+	id := loaderModIDOf(inst)
+	if id == "" || inst.LoaderVersion == "" {
+		return nil
+	}
+	return &compat.Mod{Key: "loader", Title: id, Fixed: true, Builds: []*compat.Build{{
+		Version: inst.LoaderVersion, Loaded: true, Provides: map[string]string{id: inst.LoaderVersion},
+	}}}
+}
+
+// loaderModIDOf is the id mods use to depend on the instance's loader.
+func loaderModIDOf(inst *instance.Info) string {
+	switch inst.Type {
+	case instance.TypeFabric:
+		return "fabricloader"
+	case instance.TypeQuilt:
+		return "quilt_loader"
+	case instance.TypeForge:
+		return "forge"
+	case instance.TypeNeoForge:
+		return "neoforge"
+	}
+	return ""
+}
+
+// installedRows scans an instance for add: every jar, and the identified ones
+// by project id.
+func installedRows(ctx context.Context, a *app.App, inst *instance.Info) ([]ScannedMod, map[string]ScannedMod, error) {
 	out := map[string]ScannedMod{}
 	if flagOffline {
-		return out, nil
+		return nil, out, nil
 	}
 	rows, err := scanInstance(ctx, a, inst, false)
 	if err != nil {
 		// An unreadable mods directory is not fatal for `add`.
-		return out, nil
+		return nil, out, nil
 	}
 	for _, r := range rows {
 		// Emitted for every jar, not just the identified ones: "why did
@@ -216,7 +348,7 @@ func installedIndex(ctx context.Context, a *app.App, inst *instance.Info) (map[s
 			out[r.ProjectID] = r
 		}
 	}
-	return out, nil
+	return rows, out, nil
 }
 
 // verboseResolution reports one jar's identification for --verbose.

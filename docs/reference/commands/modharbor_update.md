@@ -12,6 +12,10 @@ Only compatible builds are considered: a mod that has not yet published a
 verified by checksum and anything replaced is kept in a backup directory, so a
 bad update is always recoverable.
 
+The new builds are resolved together with the rest of the instance: a build
+whose declared dependency ranges or known conflicts do not fit the other mods
+is held back to the newest one that does, and the plan shows why.
+
 Interactive by default: you choose which mods to apply. Use --all to accept
 everything, or --dry-run to see the list first.
 

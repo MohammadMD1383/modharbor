@@ -15,8 +15,12 @@ For each mod found in the source instance, modharbor:
 ```text
 1. identifies it (exact hash lookup where possible)
 2. finds the newest build for the target's Minecraft version and loader
-3. downloads it and verifies the checksum
-4. installs it, backing up anything it replaces
+3. resolves the whole set together: each build's declared dependency ranges
+   and known conflicts (breaks / incompatible) must hold, so a mod whose
+   newest build would not load next to the others is held back to an older
+   one, and the plan says which constraint drove it
+4. downloads it and verifies the checksum
+5. installs it, backing up anything it replaces
 ```
 
 Mods with no compatible upstream build are reported with the reason. Mods that

@@ -13,6 +13,9 @@ start with mods:
 · two jars that are the same mod, where one shadows the other
 · a mod left over from a different Minecraft version
 · a dependency requiring a newer loader than the instance has
+· two mods that declare they cannot run together (fabric.mod.json or
+  quilt.mod.json "breaks", NeoForge type="incompatible", Modrinth
+  "incompatible"), with the declared range and a suggested fix
 ```
 
 With --fix, modharbor removes duplicate jars (keeping the newest) into a backup

@@ -25,13 +25,22 @@ the target's Minecraft version and loader, and plans to install it. Mods with
 no build for the new version yet are listed with the reason, so you know what
 you would be giving up. The source instance is never modified.
 
+The preview resolves the set the way the real run will: it reads what each new
+build requires of the others and what it cannot run with, and holds a mod back
+to an older build when the newest one would not load next to the rest (for
+example Iris 1.11.4, which requires Sodium 0.9.x when the newest Sodium for the
+target is 0.8.9). Each held-back mod is listed with the constraint behind it,
+and a mod no build of which fits is listed with the explanation. To do that the
+preview downloads the jars into a temporary directory; the target is not
+touched. See [Resolving the set together](concepts.md#resolving-the-set-together).
+
 ## 3. Migrate
 
 ```console
 --8<-- "docs/examples/migrate.txt"
 ```
 
-The real run checks dependency ranges as it downloads. Here the target still
+The real run applies the same resolution. Here the target still
 has Fabric Loader 0.16.10, and the newest Fabric Language Kotlin and YACL need
 0.19.5 and 0.17.0, so modharbor installed the newest builds that run on 0.16.10.
 Update the loader later and `modharbor update` will move them forward.

@@ -63,7 +63,7 @@ func TestAddPicksTheNewestBuildTheLoaderCanRun(t *testing.T) {
 	if got := strings.Join(modsIn(t, filepath.Join(inst, "mods")), ","); got != "kotlin-1.0.jar" {
 		t.Errorf("mods = %s, want kotlin-1.0.jar\n%s", got, out)
 	}
-	mustContain(t, out, "newer builds need")
+	mustContain(t, out, "held back: Kotlin 2.0 needs fabricloader >=0.19.5 (installed: 0.16.0)")
 }
 
 func TestAddRefusesWhenNoBuildFitsTheLoader(t *testing.T) {

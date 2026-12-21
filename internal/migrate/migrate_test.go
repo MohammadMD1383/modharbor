@@ -277,7 +277,9 @@ func newEngineWithStore(t *testing.T, f *fakeMR) (*Engine, *store.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return New(cli, newTestResolver(cli, st), st), st
+	eng := New(cli, newTestResolver(cli, st), st)
+	t.Cleanup(func() { _ = eng.Close() })
+	return eng, st
 }
 
 // ─── tests ──────────────────────────────────────────────────────────────────

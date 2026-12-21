@@ -25,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/MohammadMD1383/modharbor/internal/compat"
 	"github.com/MohammadMD1383/modharbor/internal/hashutil"
 	"github.com/MohammadMD1383/modharbor/internal/instance"
 	"github.com/MohammadMD1383/modharbor/internal/modmeta"
@@ -81,12 +82,21 @@ type Result struct {
 	// Warning is a note about a result that is not a failure, such as a
 	// build held back because a newer one needs a newer loader.
 	Warning string
+	// Conflicts lists what the chosen build declares against the rest of
+	// the set (or the rest declares against it) that still holds after the
+	// set was resolved: soft conflicts, and hard ones no choice of builds
+	// could avoid.
+	Conflicts []compat.Issue
 
 	// sourceSHA1 is the hash of the jar being replaced, when known.
 	sourceSHA1 string
 	// cachedJar is a verified copy of the target jar fetched by the range
 	// check; materialize copies it instead of downloading again.
 	cachedJar string
+	// versionID and deps are the Modrinth version of the target and its
+	// declared dependencies, for the range pass.
+	versionID string
+	deps      []modrinth.Dependency
 }
 
 // OK reports whether the result represents a successful (or benign) outcome.
@@ -117,6 +127,12 @@ type Report struct {
 	Reinstalled int
 	Duplicates  int
 	Failed      int
+	// Resolved is set when the mod set was resolved against the declared
+	// dependency ranges and conflicts (always for a real run; for a dry run
+	// only with Options.ResolveDryRun).
+	Resolved bool
+	// Notes are remarks about the run as a whole.
+	Notes []string
 }
 
 // Summarise recomputes the tally fields.
@@ -186,6 +202,11 @@ type Options struct {
 	Include []string
 	// Exclude lists project ids or slugs to skip.
 	Exclude []string
+	// ResolveDryRun makes a dry run resolve the mod set too: the planned
+	// jars (and older candidates, when needed) are fetched into a scratch
+	// directory so their declared ranges can be read, and the plan shows the
+	// builds a real run would install. Nothing is written to the instance.
+	ResolveDryRun bool
 }
 
 // ProgressSink receives progress from an engine run.
@@ -228,6 +249,40 @@ type Engine struct {
 	// runProgress is the sink of the run in progress, for the download and
 	// install phases. An Engine serves one run at a time.
 	runProgress ProgressSink
+
+	// jarDir holds jars fetched by the range pass. A dry run that resolves
+	// keeps it so the real run after it does not download them again; a real
+	// run, or Close, removes it.
+	jarDir string
+	// versionMemo keeps the compatible-version lists of this engine's runs.
+	memoMu      sync.Mutex
+	versionMemo map[string][]modrinth.Version
+}
+
+// scratch returns the directory the range pass fetches jars into.
+func (e *Engine) scratch() (string, error) {
+	if e.jarDir != "" {
+		if _, err := os.Stat(e.jarDir); err == nil {
+			return e.jarDir, nil
+		}
+	}
+	dir, err := os.MkdirTemp("", "modharbor-jars-*")
+	if err != nil {
+		return "", err
+	}
+	e.jarDir = dir
+	return dir, nil
+}
+
+// Close removes the jars a resolving dry run fetched. It is safe to call more
+// than once, and the engine stays usable.
+func (e *Engine) Close() error {
+	if e.jarDir == "" {
+		return nil
+	}
+	err := os.RemoveAll(e.jarDir)
+	e.jarDir = ""
+	return err
 }
 
 // New builds a migration engine.
@@ -312,15 +367,20 @@ func (e *Engine) Run(ctx context.Context, src, dst *instance.Info, opts Options)
 		_ = len(final)
 	}
 
-	if !opts.DryRun {
-		jars, err := os.MkdirTemp("", "modharbor-jars-*")
+	if !opts.DryRun || opts.ResolveDryRun {
+		jars, err := e.scratch()
 		if err != nil {
 			return nil, err
 		}
-		defer os.RemoveAll(jars)
+		if !opts.DryRun {
+			defer e.Close()
+		}
 		e.runProgress = opts.Progress
-		e.reconcileRanges(ctx, final, src, dst, opts, jars)
+		rep.Notes = e.reconcileRanges(ctx, final, src, dst, opts, jars)
+		rep.Resolved = true
 		rep.Summarise()
+	}
+	if !opts.DryRun {
 		if err := e.materialize(ctx, final, src.ModsDirOrDefault(), dst); err != nil {
 			return nil, err
 		}
@@ -480,6 +540,8 @@ func (e *Engine) decide(ctx context.Context, rr resolver.Result, dst *instance.I
 	}
 
 	out.TargetVersion = best.VersionNumber
+	out.versionID = best.ID
+	out.deps = best.Dependencies
 	out.TargetFile = file.Filename
 	out.SHA1 = file.SHA1()
 	out.ExpectedSHA512 = file.SHA512()
@@ -597,6 +659,7 @@ func (e *Engine) bestVersion(ctx context.Context, projectID string, dst *instanc
 		return nil, e.excludeReason(vers, dst, channel)
 	}
 
+	e.rememberVersions(projectID, dst, loader, channel, filtered)
 	best := filtered[0]
 	if _, ok := best.PrimaryFile(); !ok {
 		return nil, "newest compatible version has no jar"

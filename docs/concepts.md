@@ -136,16 +136,46 @@ declares:
 - **Loader range** — if the newest build needs a newer Fabric Loader than the
   instance has, modharbor takes the newest older build that fits and says so.
   If none fits, `update` keeps the jar you have and `add` refuses.
-- **Mod-to-mod ranges** — if one mod requires a version of another that the
-  plan would not install, `migrate` and `update` pick builds that agree, or warn.
+- **Mod-to-mod ranges** — what each build requires of the others
+  (`fabric.mod.json` `depends`, Modrinth `required` dependencies).
+- **Known conflicts** — what each build says it cannot run with: Fabric and
+  Quilt `breaks`, NeoForge `type="incompatible"` and Modrinth `incompatible`
+  dependencies. Fabric `conflicts` and NeoForge `discouraged` only make the
+  loader warn, so they are reported but not avoided.
 
 ```console
 --8<-- "docs/examples/add.txt"
 ```
 
-Dry runs do not download jars, so they show the newest builds; the real run
-applies these checks. `modharbor doctor` and `modharbor deps` report range
-problems in what is already installed.
+### Resolving the set together
+
+Picking each mod's newest build on its own is not enough: Iris 1.11.4 requires
+Sodium 0.9.x, while the newest Sodium for MC 26.1 is 0.8.9. So `migrate`,
+`update` and `add` resolve the whole set at once. Each mod offers its newest
+compatible build and up to eight older ones; the jars that stay (and the loader)
+are fixed. modharbor searches the candidates newest first, backtracking when a
+pick leaves another mod without a build that fits, and settles on the newest
+set in which every declared range holds. Mods nothing depends on keep their
+newest build where possible; their dependencies are held back first.
+
+- A mod that did not get its newest build is shown as **held back**, with the
+  constraint that drove it: `held back: Iris 1.11.4 needs sodium 0.9.x
+  (planned: 0.8.9), but no Sodium build for MC 26.1 matches (newest: 0.8.9)`.
+- When no set fits, `migrate` skips the mod with that explanation, `update`
+  keeps the installed jar, and `add` stops for a loader range, or warns and
+  (interactively) asks before installing a mod that conflicts with something
+  installed or planned.
+- An older jar is only downloaded when the search reaches it, and the search is
+  bounded; if it ever gives up, each mod takes the newest build that fits the
+  ones before it and the run says so.
+
+`migrate --dry-run`, the interactive preview and `update` (including
+`--dry-run`) fetch the candidate jars into a temporary directory to do this, so
+the plan shows what the real run will install; your mods folder is untouched.
+`add --dry-run` and `outdated` download nothing and check only what Modrinth
+declares. `modharbor doctor` and `modharbor deps` report range problems and
+declared conflicts in what is already installed, and `--json` output includes
+a `conflicts` list.
 
 ## Backups and rollback
 

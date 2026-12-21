@@ -40,6 +40,8 @@ The file is written with `0600` permissions because it can hold API keys.
 | `curseForge.apiKey` | not set | Optional CurseForge API key; see [providers](concepts.md#providers). |
 | `verifyDownloads` | `true` | Check every download against its published SHA-512. |
 | `autoBackup` | `true` | Snapshot replaced jars so [rollback](concepts.md#backups-and-rollback) works. |
+| `notify.webhook` | not set | URL that `watch` posts new updates to; see [notifications](notifications.md). |
+| `notify.webhookFormat` | `auto` | Webhook payload: `auto`, `discord`, `ntfy` or `json`. |
 
 ## Environment variables
 
